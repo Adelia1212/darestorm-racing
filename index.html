@@ -1364,27 +1364,26 @@ const STUN_MS = 3000;   // enemy recovers 3 seconds after a bomb hit
 const NITRO_MS = 2500;  // nitro boost duration
 
 function buildItemBoxes() {
-  // clear previous boxes (track switch rebuilds them on the new circuit)
-  for (const b of itemBoxes) { scene.remove(b.mesh); scene.remove(b.q); }
+  // No big box (Dell: remove it). Only a gold coin that stands ON the asphalt
+  // (bottom edge touches the road) and spins, so it is easy to see and hit.
+  for (const b of itemBoxes) { scene.remove(b.q); }
   itemBoxes.length = 0;
-  const geo = new THREE.BoxGeometry(2.2, 2.2, 2.2);
   ITEM_BOX_U.forEach((u, i) => {
-    const lat = (i % 2 ? -3 : 3);
-    const mat = new THREE.MeshStandardMaterial({ color:0x18c8f5, emissive:0x0a6a8a, emissiveIntensity:0.9, roughness:0.3, metalness:0.2, transparent:true, opacity:0.92 });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = false;
+    const lat = (i % 2 ? -2 : 2);   // closer to the driving line
     const p = trackCurve.getPointAt(u);
     const t = trackCurve.getTangentAt(u);
-    mesh.position.set(p.x + (-t.z)*lat, 1.4, p.z + (t.x)*lat);
-    scene.add(mesh);
-    // floating "?" marker above the box
+    const x = p.x + (-t.z)*lat, z = p.z + (t.x)*lat;
+    // Gold coin: upright disc, radius 0.9, centre at y=0.9 so its bottom
+    // touches the asphalt. Spins around Y.
     const q = new THREE.Mesh(
-      new THREE.SphereGeometry(0.55, 10, 10),
-      new THREE.MeshBasicMaterial({ color:0xffc400 })
+      new THREE.CylinderGeometry(0.9, 0.9, 0.16, 24),
+      new THREE.MeshStandardMaterial({ color:0xffc400, emissive:0x8a6a00, emissiveIntensity:0.7, roughness:0.25, metalness:0.85 })
     );
-    q.position.set(mesh.position.x, 3.1, mesh.position.z);
+    q.rotation.x = Math.PI / 2;   // disc faces the driver (upright)
+    q.position.set(x, 0.9, z);
+    q.castShadow = false;
     scene.add(q);
-    itemBoxes.push({ u, lat, mesh, q, active:true, respawnAt:0 });
+    itemBoxes.push({ u, lat, mesh:null, q, active:true, respawnAt:0 });
   });
 }
 buildItemBoxes();
@@ -1416,10 +1415,10 @@ function checkItemPickup(r) {
   const pos = r.obj.position;
   for (const b of itemBoxes) {
     if (!b.active) continue;
-    const dx = pos.x - b.mesh.position.x, dz = pos.z - b.mesh.position.z;
-    if (dx*dx + dz*dz < 12) {
+    const dx = pos.x - b.q.position.x, dz = pos.z - b.q.position.z;
+    if (dx*dx + dz*dz < 36) {   // 6 m radius: hard to miss when driving into it
       b.active = false; b.respawnAt = performance.now() + 5000;
-      b.mesh.visible = false; b.q.visible = false;
+      b.q.visible = false;
       giveRandomItem(r);
       break;
     }
@@ -1428,10 +1427,11 @@ function checkItemPickup(r) {
 function updateItemBoxes(now) {
   for (const b of itemBoxes) {
     if (b.active) {
-      b.mesh.rotation.y += 0.03;
-      b.q.position.y = 3.1 + Math.sin(now * 0.004 + b.u * 20) * 0.25;
+      // Spin the coin; keep its bottom on the asphalt (tiny bob only).
+      b.q.rotation.y += 0.06;
+      b.q.position.y = 0.9 + Math.sin(now * 0.004 + b.u * 20) * 0.08;
     } else if (now >= b.respawnAt) {
-      b.active = true; b.mesh.visible = true; b.q.visible = true;
+      b.active = true; b.q.visible = true;
     }
   }
 }
