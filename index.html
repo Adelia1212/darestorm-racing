@@ -404,7 +404,7 @@ import { MeshoptDecoder } from './meshopt_decoder.module.js';
 // ---------- Config ----------
 const CFG = {
   laps: 3,
-  trackWidth: 14,
+  trackWidth: 20,      // widened 2026-12-09 (Dell: road too narrow, no room when cars line up)
   maxSpeed: 62,          // m/s ~ 223 km/h
   accel: 26,
   brake: 42,
@@ -694,7 +694,7 @@ addEventListener('resize', () => {
 // Dell: "ga ada malam semua langit biru yang membedakan itu sirkuit jalanya"
 // — no night track; what differs is the ROAD LAYOUT, not the sky/time.
 // Every layout is verified numerically: min separation between far-apart
-// sections > 16 m (road is 14 m wide) and min turning radius > 8 m.
+// sections > 20 m (road is 20 m wide) and min turning radius > 8 m.
 // (A tight 180° hairpin finger and sharp serpentine zigzags both failed:
 // Catmull-Rom loops/crosses itself there, min radius 2-8 m.)
 // ---------- Track atmospheres (suasana) ----------
@@ -933,7 +933,7 @@ function buildTrackVisuals() {
       const p = trackCurve.getPointAt(u);
       const t = trackCurve.getTangentAt(u);
       inner.push([p.x + (-t.z) * side * half, -(p.z + (t.x) * side * half)]);
-      outer.push([p.x + (-t.z) * side * (half + 4.5), -(p.z + (t.x) * side * (half + 4.5))]);
+      outer.push([p.x + (-t.z) * side * (half + 2.0), -(p.z + (t.x) * side * (half + 2.0))]);
     }
     band.moveTo(inner[0][0], inner[0][1]);
     for (let i = 1; i < inner.length; i++) band.lineTo(inner[i][0], inner[i][1]);
@@ -1847,8 +1847,10 @@ function stepPlayer(dt) {
   } else {
     p.speed = Math.max(0, p.speed - CFG.brake * 1.4 * dt); // stunned: coasts to a stop
   }
-  // drag + rolling resistance
-  p.speed -= p.speed * 0.35 * dt;
+  // drag + rolling resistance (drag 0.10: top speed ~56 m/s; the old 0.35
+  // capped the player at ~36 m/s while rivals have no drag, so the player
+  // could never catch them)
+  p.speed -= p.speed * 0.10 * dt;
   if (!inp.up && !inp.down) p.speed -= Math.sign(p.speed) * 6 * dt;
   if (Math.abs(p.speed) < 0.05 && !inp.up && !inp.down) p.speed = 0;
   p.speed = Math.max(-CFG.reverseMax, Math.min(maxSpd, p.speed));
@@ -1914,8 +1916,8 @@ function stepRival(r, dt, now) {
   // Rubber-band: rivals slightly faster when behind the player, slower when far ahead.
   const playerProg = S.player.progress;
   const gap = playerProg - r.progress;
-  let target = CFG.maxSpeed * (0.82 + r.skill * 0.16);
-  if (gap > 0.05) target *= 1.06;       // player ahead -> rival pushes
+  let target = CFG.maxSpeed * (0.70 + r.skill * 0.08);
+  if (gap > 0.05) target *= 1.03;       // player ahead -> rival pushes
   else if (gap < -0.08) target *= 0.94; // rival far ahead -> eases off
 
   // Slow for corners: curvature ahead
