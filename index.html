@@ -2383,11 +2383,14 @@ function animate() {
         camera.position.set(S.camLock.x, S.camLock.y, S.camLock.z);
         camera.lookAt(S.camLock.tx, S.camLock.ty, S.camLock.tz);
       } else {
-        const camDist = 11 + Math.abs(p.speed) * 0.05;
-        const camH = 4.2 + Math.abs(p.speed) * 0.012;
+        // Chase camera (Dell 2026-12-09: it was too far from the car, so turns
+        // were hard to predict). Closer + lower than before, and it catches up
+        // faster when accelerating (tighter lerp) instead of lagging behind.
+        const camDist = 7.5 + Math.abs(p.speed) * 0.03;
+        const camH = 3.4 + Math.abs(p.speed) * 0.008;
         const bx = p.obj.position.x - Math.sin(p.heading) * camDist;
         const bz = p.obj.position.z - Math.cos(p.heading) * camDist;
-        camera.position.lerp(new THREE.Vector3(bx, camH, bz), 1 - Math.pow(0.001, dt));
+        camera.position.lerp(new THREE.Vector3(bx, camH, bz), 1 - Math.pow(0.0001, dt));
         camera.lookAt(p.obj.position.x + Math.sin(p.heading) * 8, 1.4, p.obj.position.z + Math.cos(p.heading) * 8);
       }
       camera.fov = 68 + Math.abs(p.speed) / CFG.maxSpeed * 10;
