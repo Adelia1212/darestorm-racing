@@ -35,6 +35,14 @@
   /* ---------- MAIN MENU bottom bar (GARAGE / SHOP / ACHIEVEMENTS / SETTINGS / EXIT) ---------- */
   #msBottom { position:absolute; left:50%; bottom:2%; transform:translateX(-50%); display:flex; gap:8px; z-index:2; }
   #msBottom button { padding:9px 16px; font-size:12px; font-weight:800; letter-spacing:1px; color:#fff; background:rgba(10,16,28,.78); border:1px solid rgba(255,255,255,.25); border-radius:99px; cursor:pointer; backdrop-filter:blur(3px); }
+  /* Real coin HUD: wide opaque bar over the poster's baked-in fake coin/diamond.
+     It must span from ~55% to the right edge to cover the whole baked-in pill
+     (coin 125,750 + diamond 1,250), which sits at x ~57-84% of the poster. */
+  #msTop { position:absolute; top:10px; left:55%; right:12px; height:52px; z-index:3; display:flex; align-items:center; justify-content:space-between; gap:10px; background:#080c14; border:1px solid rgba(255,255,255,.22); border-radius:99px; padding:7px 8px 7px 16px; box-shadow:0 4px 18px rgba(0,0,0,.5); }
+  #msTop .coinPill { display:flex; align-items:center; gap:7px; font-size:18px; font-weight:900; color:#fff; letter-spacing:.5px; white-space:nowrap; }
+  #msTop .topBtns { display:flex; align-items:center; gap:8px; }
+  #msTop button { width:34px; height:34px; border-radius:50%; border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.08); color:#fff; font-size:17px; cursor:pointer; }
+  #msTop button:hover { border-color:#ffc400; }
   #msBottom button:hover { border-color:#ffc400; color:#ffc400; }
   #msBottom button.danger:hover { border-color:#ff4a4a; color:#ff4a4a; }
   #settingsPanel input[type=range] { cursor:pointer; }
@@ -194,6 +202,12 @@
 
 <!-- MODE SELECT (Dell's poster) -->
 <div id="modeSelect" class="hidden">
+  <!-- Real coin HUD (covers the poster's baked-in fake coin/diamond pill).
+       No diamond: it did nothing. Coins are earned by racing, starting at 0. -->
+  <div id="msTop">
+    <span class="coinPill">🪙 <b id="coinBalance">0</b></span>
+    <span class="topBtns"><button id="msTopSettings" aria-label="Settings">⚙️</button><button id="msTopExit" aria-label="Exit">⏻</button></span>
+  </div>
   <button class="msCard" id="msDuel" data-mode="duel" aria-label="1 vs 1"></button>
   <button class="msCard" id="msTime" data-mode="time" aria-label="Time Trial"></button>
   <button class="msCard" id="msCup" data-mode="cup" aria-label="Cup Tournament"></button>
@@ -376,6 +390,7 @@
   <div class="card">
     <h2 id="resTitle">RACE COMPLETE</h2>
     <div class="sub" id="resSub"></div>
+    <div id="resCoins" style="margin-top:10px; font-size:17px; font-weight:900; color:#ffc400;"></div>
     <div id="resTable"></div>
     <div class="resBtns">
       <button id="againBtn">RACE AGAIN</button>
@@ -440,11 +455,26 @@ const S = {
   bestLap: null,
   muted: false,
   volume: 0.8,   // master volume 0..1 (Settings slider)
+  coins: 0,        // earned by racing (localStorage); spent on Cup entry / shop later
 };
 
 // ---------- DOM ----------
 const $ = id => document.getElementById(id);
 const loadBar = $('loadBar'), loadPct = $('loadPct'), loadMsg = $('loadMsg');
+
+// ---------- Coins (Dell 2026-12-09: no diamond; coins are EARNED by racing) ----------
+// Balance persists in localStorage, starts at 0 (the old 125,750 was a fake
+// baked-in poster number). Win or lose you still earn coins; winners earn more.
+const COIN_KEY = 'darestormCoins';
+const CUP_ENTRY = 500;                 // coins to enter a Cup tournament
+const CUP_PRIZES = { 1: 2500, 2: 1500, 3: 1000, other: 100 }; // 10 racers x 500 = 5000 pool
+const DUEL_WIN = 200, DUEL_LOSE = 50, TIME_REWARD = 100, COIN_PICKUP = 25;
+function loadCoins() { try { return Math.max(0, parseInt(localStorage.getItem(COIN_KEY) || '0', 10) || 0); } catch(e) { return 0; } }
+function fmtCoins(n) { return Math.floor(n).toLocaleString('en-US'); }
+function updateCoinDisplay() { const el = $('coinBalance'); if (el) el.textContent = fmtCoins(S.coins); }
+function saveCoins(v) { S.coins = Math.max(0, Math.floor(v)); try { localStorage.setItem(COIN_KEY, String(S.coins)); } catch(e) {} updateCoinDisplay(); }
+function addCoins(n) { saveCoins(loadCoins() + n); }
+S.coins = loadCoins();
 
 // ---------- Audio (WebAudio, no assets) ----------
 // ---------- Audio (WebAudio, synthesized — no files, CPU-light) ----------
@@ -1359,32 +1389,56 @@ const ITEM_TYPES = {
   bomb:  { icon:'💣', name:'BOMB',  color:0xff3b30 },
 };
 const ITEM_BOX_U = [0.10, 0.26, 0.42, 0.58, 0.74, 0.90];
+// Pickups: nitro (lightning) / bomb / coin, repeating around the lap.
+const PICKUP_KINDS = ['nitro', 'bomb', 'coin', 'nitro', 'bomb', 'coin'];
+// Emoji billboard sprite (always faces the camera) for nitro / bomb pickups.
+function makeEmojiSprite(emoji) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const g = cv.getContext('2d');
+  g.font = '96px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(emoji, 64, 70);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+  sp.scale.set(1.7, 1.7, 1);
+  return sp;
+}
 const itemBoxes = [];   // { u, lat, mesh, active, respawnAt }
 const bombs = [];       // live bomb projectiles { mesh, vel, owner, target, life }
 const STUN_MS = 3000;   // enemy recovers 3 seconds after a bomb hit
 const NITRO_MS = 2500;  // nitro boost duration
 
 function buildItemBoxes() {
-  // No big box (Dell: remove it). Only a gold coin that stands ON the asphalt
-  // (bottom edge touches the road) and spins, so it is easy to see and hit.
+  // Three pickup kinds (Dell): nitro = lightning bolt, bomb, and coin.
+  // Coin stands ON the asphalt (bottom touches the road) and spins.
+  // Nitro / bomb are floating emoji billboards. No big box.
   for (const b of itemBoxes) { scene.remove(b.q); }
   itemBoxes.length = 0;
   ITEM_BOX_U.forEach((u, i) => {
+    const kind = PICKUP_KINDS[i % PICKUP_KINDS.length];
     const lat = (i % 2 ? -2 : 2);   // closer to the driving line
     const p = trackCurve.getPointAt(u);
     const t = trackCurve.getTangentAt(u);
     const x = p.x + (-t.z)*lat, z = p.z + (t.x)*lat;
-    // Gold coin: upright disc, radius 0.9, centre at y=0.9 so its bottom
-    // touches the asphalt. Spins around Y.
-    const q = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.9, 0.9, 0.16, 24),
-      new THREE.MeshStandardMaterial({ color:0xffc400, emissive:0x8a6a00, emissiveIntensity:0.7, roughness:0.25, metalness:0.85 })
-    );
-    q.rotation.x = Math.PI / 2;   // disc faces the driver (upright)
-    q.position.set(x, 0.9, z);
-    q.castShadow = false;
+    let q;
+    if (kind === 'coin') {
+      // Gold coin: upright disc, radius 0.9, centre at y=0.9 so its bottom
+      // touches the asphalt. Spins around Y. Gives +25 coins.
+      q = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.9, 0.9, 0.16, 24),
+        new THREE.MeshStandardMaterial({ color:0xffc400, emissive:0x8a6a00, emissiveIntensity:0.7, roughness:0.25, metalness:0.85 })
+      );
+      q.rotation.x = Math.PI / 2;   // disc faces the driver (upright)
+      q.position.set(x, 0.9, z);
+      q.castShadow = false;
+    } else if (kind === 'nitro') {
+      q = makeEmojiSprite('⚡');
+      q.position.set(x, 1.7, z);
+    } else {
+      q = makeEmojiSprite('💣');
+      q.position.set(x, 1.7, z);
+    }
     scene.add(q);
-    itemBoxes.push({ u, lat, mesh:null, q, active:true, respawnAt:0 });
+    itemBoxes.push({ u, lat, kind, mesh:null, q, active:true, respawnAt:0 });
   });
 }
 buildItemBoxes();
@@ -1404,23 +1458,36 @@ function setTrack(key) {
 
 function giveRandomItem(r) {
   if (r.heldItem) return;
-  r.heldItem = Math.random() < 0.5 ? 'nitro' : 'bomb';
+  giveItem(r, Math.random() < 0.5 ? 'nitro' : 'bomb');
+}
+function giveItem(r, kind) {
+  if (r.heldItem) return;
+  r.heldItem = kind;
   if (r.isPlayer) {
     updateItemSlot();
     beep(980, 0.12, 0.2);
-    showMsg(ITEM_TYPES[r.heldItem].icon + ' ' + ITEM_TYPES[r.heldItem].name + '!', '', 800);
+    showMsg(ITEM_TYPES[kind].icon + ' ' + ITEM_TYPES[kind].name + '!', '', 800);
   }
 }
 function checkItemPickup(r) {
-  if (r.heldItem) return;
   const pos = r.obj.position;
   for (const b of itemBoxes) {
     if (!b.active) continue;
+    // Coin pickups are for the player only (rivals don't earn currency).
+    if (b.kind === 'coin' && !r.isPlayer) continue;
+    // Nitro / bomb need an empty item slot.
+    if (b.kind !== 'coin' && r.heldItem) continue;
     const dx = pos.x - b.q.position.x, dz = pos.z - b.q.position.z;
     if (dx*dx + dz*dz < 36) {   // 6 m radius: hard to miss when driving into it
       b.active = false; b.respawnAt = performance.now() + 5000;
       b.q.visible = false;
-      giveRandomItem(r);
+      if (b.kind === 'coin') {
+        addCoins(COIN_PICKUP);
+        showMsg('🪙 +' + COIN_PICKUP + ' coins!', '', 900);
+        beep(1200, 0.1, 0.2);
+      } else {
+        giveItem(r, b.kind);
+      }
       break;
     }
   }
@@ -1428,9 +1495,14 @@ function checkItemPickup(r) {
 function updateItemBoxes(now) {
   for (const b of itemBoxes) {
     if (b.active) {
-      // Spin the coin; keep its bottom on the asphalt (tiny bob only).
-      b.q.rotation.y += 0.06;
-      b.q.position.y = 0.9 + Math.sin(now * 0.004 + b.u * 20) * 0.08;
+      if (b.kind === 'coin') {
+        // Spin the coin; keep its bottom on the asphalt (tiny bob only).
+        b.q.rotation.y += 0.06;
+        b.q.position.y = 0.9 + Math.sin(now * 0.004 + b.u * 20) * 0.08;
+      } else {
+        // Nitro / bomb billboards gently bob.
+        b.q.position.y = 1.7 + Math.sin(now * 0.004 + b.u * 20) * 0.25;
+      }
     } else if (now >= b.respawnAt) {
       b.active = true; b.q.visible = true;
     }
@@ -2063,6 +2135,16 @@ function finishRace() {
     title.className = myPos <= 3 ? 'silver' : 'bronze';
     sub.textContent = 'Total ' + fmtTime(totalMs) + ' · Best lap ' + fmtTime(p.bestLapMs);
   }
+  // --- Coin rewards (win or lose you earn; winners earn more) ---
+  let earned = 0;
+  if (S.mode === 'duel') earned = myPos === 1 ? DUEL_WIN : DUEL_LOSE;
+  else if (S.mode === 'cup') earned = CUP_PRIZES[myPos] || CUP_PRIZES.other;
+  else earned = TIME_REWARD;
+  addCoins(earned);
+  const earnTxt = S.mode === 'cup'
+    ? '🪙 +' + fmtCoins(earned) + ' coins · ' + (myPos <= 3 ? 'P' + myPos + ' prize' : 'participation') + ' · Balance ' + fmtCoins(S.coins)
+    : '🪙 +' + fmtCoins(earned) + ' coins earned · Balance ' + fmtCoins(S.coins);
+  $('resCoins').textContent = earnTxt;
   const rows = sorted.map((r, i) => {
     const t = r.finishMs ? fmtTime(r.finishMs - S.race.startMs) : 'Racing…';
     return '<div class="row' + (r.isPlayer ? ' me' : '') + '"><span>P' + (i+1) + ' · ' + r.name + '</span><span>' + t + '</span></div>';
@@ -2101,7 +2183,21 @@ document.querySelectorAll('#modeSelect .msCard').forEach(el => {
   el.addEventListener('click', () => {
     S.mode = el.dataset.mode;
     document.querySelectorAll('#modeRow .modeCard').forEach(c => c.classList.toggle('sel', c.dataset.mode === S.mode));
-    showGarage();
+    // Cup entry fee: 500 coins. Prize pool = 500 x 10 racers = 5,000
+    // (1st 2,500 · 2nd 1,500 · 3rd 1,000). Not enough coins -> blocked.
+    if (S.mode === 'cup') {
+      if (S.coins < CUP_ENTRY) {
+        showMsg('🏆 CUP needs ' + fmtCoins(CUP_ENTRY) + ' coins to enter! You have ' + fmtCoins(S.coins) + '. Race Duel / Time Trial to earn coins.', '', 3000);
+        beep(220, 0.2, 0.2);
+        return;
+      }
+      saveCoins(S.coins - CUP_ENTRY);
+      showMsg('🏆 CUP entry paid: -' + fmtCoins(CUP_ENTRY) + ' coins · Prize pool ' + fmtCoins(CUP_ENTRY * 10) + ' (1st ' + fmtCoins(CUP_PRIZES[1]) + ' · 2nd ' + fmtCoins(CUP_PRIZES[2]) + ' · 3rd ' + fmtCoins(CUP_PRIZES[3]) + ')', '', 3000);
+    }
+    // Garage is Coming soon (Dell: keep the game light) — race with the
+    // default car (BLAZE GT) and go straight to track select.
+    S.car = 'fire';
+    showTrackSelect();
     beep(520, 0.08, 0.15);
   });
 });
@@ -2176,7 +2272,7 @@ function showVsMatch() {
     $('vsCpuSwatch').textContent = '🏆';
     $('vsCpuSwatch').style.background = 'linear-gradient(135deg,#3a2a00,#ffc400 60%,#ff5a00)';
     $('vsCpuName').textContent = 'THE GRID';
-    $('vsCpuSub').textContent = '9 rival drivers · Tournament';
+    $('vsCpuSub').textContent = '9 rival drivers · Entry ' + fmtCoins(CUP_ENTRY) + ' · Prizes 1st ' + fmtCoins(CUP_PRIZES[1]) + ' · 2nd ' + fmtCoins(CUP_PRIZES[2]) + ' · 3rd ' + fmtCoins(CUP_PRIZES[3]);
   } else {
     $('vsCpuWho').textContent = 'CLOCK';
     $('vsCpuSwatch').textContent = '⏱️';
@@ -2194,7 +2290,7 @@ $('trackBack').addEventListener('click', () => { showGarage(); beep(440, 0.08, 0
 $('vsReady').addEventListener('click', () => { startRace(); });
 $('vsBack').addEventListener('click', () => { showTrackSelect(); beep(440, 0.08, 0.12); });
 // Main-menu bottom bar
-$('msGarage').addEventListener('click', () => { showGarage(); beep(520, 0.08, 0.15); });
+$('msGarage').addEventListener('click', () => { showMsg('🚗 GARAGE — Coming soon!', '', 1400); beep(440, 0.08, 0.12); });
 $('msShop').addEventListener('click', () => { showMsg('🛒 SHOP — Coming soon!', '', 1400); beep(440, 0.08, 0.12); });
 $('msAchv').addEventListener('click', () => { showMsg('🏆 ACHIEVEMENTS — Coming soon!', '', 1400); beep(440, 0.08, 0.12); });
 $('msSettings').addEventListener('click', () => { initAudio(); if (AC && AC.state === 'suspended') AC.resume(); $('settingsPanel').classList.remove('hidden'); beep(520, 0.08, 0.15); });
@@ -2202,6 +2298,8 @@ $('volSlider').addEventListener('input', e => { initAudio(); setVolume(e.target.
 $('muteBtn').addEventListener('click', () => { initAudio(); setMuted(!S.muted); beep(520, 0.08, 0.15); });
 $('settingsClose').addEventListener('click', () => { $('settingsPanel').classList.add('hidden'); beep(520, 0.08, 0.15); });
 $('msExit').addEventListener('click', () => { showFlow(null); $('loading').classList.remove('hidden'); beep(440, 0.08, 0.12); });
+$('msTopSettings').addEventListener('click', () => { initAudio(); if (AC && AC.state === 'suspended') AC.resume(); $('settingsPanel').classList.remove('hidden'); beep(520, 0.08, 0.15); });
+$('msTopExit').addEventListener('click', () => { showFlow(null); $('loading').classList.remove('hidden'); beep(440, 0.08, 0.12); });
 
 // ---------- Menu wiring ----------
 document.querySelectorAll('#carRow .carCard').forEach(el => {
