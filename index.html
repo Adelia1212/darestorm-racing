@@ -181,6 +181,11 @@
   <div class="sub">Hypercar Racing</div>
   <div id="loadBarWrap"><div id="loadBar"></div></div>
   <div id="loadPct">0%</div>
+  <script>
+    // Runs instantly (before the heavy module scripts): prove loading is alive.
+    (function(){ var b=document.getElementById('loadBar'), t=document.getElementById('loadPct');
+      if(b) b.style.width='3%'; if(t) t.textContent='3%'; })();
+  </script>
   <div id="loadMsg">Preparing engines…</div>
   <button id="letsRaceBtn" class="hidden" aria-label="Let's Race"></button>
 </div>
@@ -1563,6 +1568,8 @@ function setLoad(pct, msg) {
 }
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
+// Per-car byte progress (0..1) so the bar moves WHILE a GLB streams in.
+const loadBytes = { fire:0, stealth:0, white:0 };
 function loadCar(key) {
   return new Promise((resolve, reject) => {
     loader.load(CAR_FILES[key], gltf => {
@@ -1574,9 +1581,18 @@ function loadCar(key) {
       g.rotation.y = -Math.PI/2;
       S.cars[key] = g;
       loadDone++;
+      loadBytes[key] = 1;
       setLoad(20 + (loadDone/loadTotal)*75, 'Loading ' + key.toUpperCase() + ' hypercar…');
       resolve(g);
-    }, undefined, reject);
+    }, xhr => {
+      // Stream progress: each car owns a third of the 20%..95% bar.
+      if (xhr.total > 0) {
+        loadBytes[key] = xhr.loaded / xhr.total;
+        const idx = ['fire','stealth','white'].indexOf(key);
+        const avg = (loadBytes.fire + loadBytes.stealth + loadBytes.white) / loadTotal;
+        setLoad(20 + avg * 75, 'Downloading ' + key.toUpperCase() + ' ' + Math.round(loadBytes[key]*100) + '%…');
+      }
+    }, reject);
   });
 }
 
