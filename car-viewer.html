@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DARESTORM — Car Viewer (drag to rotate)</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#0a0e14; font-family:'Segoe UI', Arial, sans-serif; }
+  #app { position:fixed; inset:0; }
+  canvas { display:block; touch-action:none; }
+  .hud { position:absolute; left:0; right:0; pointer-events:none; z-index:5; }
+  .top { top:0; padding:18px 20px 0; text-align:center; }
+  .title { font-size:clamp(22px,4vw,34px); font-weight:900; font-style:italic; letter-spacing:3px; color:#fff; text-shadow:0 0 18px rgba(255,60,0,.7); }
+  .title span { color:#ffc400; }
+  .sub { margin-top:4px; font-size:12px; letter-spacing:2px; color:#9fb2cc; }
+  .hint { margin-top:10px; display:inline-block; font-size:12px; letter-spacing:1px; color:#fff; background:rgba(10,16,28,.75); border:1px solid rgba(255,255,255,.25); border-radius:99px; padding:7px 14px; }
+  .hint b { color:#ffc400; }
+  .bottom { bottom:0; padding:0 16px 18px; text-align:center; pointer-events:none; }
+  .carRow { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; pointer-events:auto; }
+  .carBtn { min-width:120px; padding:12px 16px; border-radius:99px; border:2px solid rgba(255,255,255,.35); background:rgba(10,16,28,.85); color:#fff; font-size:14px; font-weight:900; font-style:italic; letter-spacing:2px; cursor:pointer; }
+  .carBtn small { display:block; font-size:10px; font-weight:400; font-style:normal; letter-spacing:1px; color:#9fb2cc; margin-top:2px; }
+  .carBtn.sel { border-color:#ffc400; background:linear-gradient(90deg,#ff5a00,#ffc400); color:#111; }
+  .carBtn.sel small { color:#333; }
+  .row2 { margin-top:10px; display:flex; gap:10px; justify-content:center; pointer-events:auto; }
+  .pillBtn { padding:10px 18px; border-radius:99px; border:1px solid rgba(255,255,255,.35); background:rgba(10,16,28,.85); color:#fff; font-size:13px; font-weight:700; letter-spacing:1px; cursor:pointer; }
+  .pillBtn.on { border-color:#35b6ff; color:#35b6ff; }
+  #carName { margin-top:10px; font-size:clamp(18px,3.4vw,26px); font-weight:900; font-style:italic; letter-spacing:3px; color:#fff; text-shadow:0 2px 12px rgba(0,0,0,.8); }
+  #loadMsg { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); color:#fff; font-size:14px; letter-spacing:2px; z-index:6; text-align:center; }
+  #loadMsg .bar { width:220px; height:8px; background:rgba(255,255,255,.15); border-radius:99px; margin:12px auto 0; overflow:hidden; }
+  #loadMsg .bar i { display:block; height:100%; width:0%; background:linear-gradient(90deg,#ff5a00,#ffc400); border-radius:99px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="hud top">
+  <div class="title">DARESTORM <span>RACING</span></div>
+  <div class="sub">CAR VIEWER &middot; GARAGE PREVIEW</div>
+  <div class="hint">🖱️ <b>Drag kiri</b> untuk putar &middot; <b>Scroll</b> untuk zoom &middot; 📱 geser jari di HP</div>
+</div>
+<div class="hud bottom">
+  <div class="carRow">
+    <button class="carBtn sel" data-car="fire">🔥 FIRE<small>Flame hypercar</small></button>
+    <button class="carBtn" data-car="stealth">🖤 STEALTH<small>Carbon hypercar</small></button>
+    <button class="carBtn" data-car="white">🤍 WHITE-GOLD<small>Luxury hypercar</small></button>
+  </div>
+  <div class="row2">
+    <button class="pillBtn on" id="spinBtn">⟳ Auto-rotate: ON</button>
+    <button class="pillBtn" id="shotBtn">📸 Screenshot tip</button>
+  </div>
+  <div id="carName">FIRE &mdash; FLAME HYPERCAR</div>
+</div>
+<div id="loadMsg">LOADING CARS…<div class="bar"><i id="loadBar"></i></div></div>
+<script type="importmap">
+{ "imports": { "three": "./three.module.js", "three/addons/": "./" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './GLTFLoader.js';
+import { MeshoptDecoder } from './meshopt_decoder.module.js';
+
+const CARS = {
+  fire:    { file: 'fire-racing-hypercar-10k.glb',    label: 'FIRE — FLAME HYPERCAR' },
+  stealth: { file: 'stealth-carbon-hypercar-10k.glb', label: 'STEALTH — CARBON HYPERCAR' },
+  white:   { file: 'white-gold-hypercar-10k.glb',     label: 'WHITE-GOLD — LUXURY HYPERCAR' },
+};
+
+// --- renderer / scene / camera ---
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0e14);
+scene.fog = new THREE.Fog(0x0a0e14, 18, 40);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 100);
+
+// --- lights (studio) ---
+scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1210, 0.9));
+const key = new THREE.DirectionalLight(0xfff2dd, 2.2);
+key.position.set(5, 8, 6);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.left = -6; key.shadow.camera.right = 6;
+key.shadow.camera.top = 6; key.shadow.camera.bottom = -6;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x35b6ff, 1.1);
+rim.position.set(-6, 4, -6);
+scene.add(rim);
+const spot = new THREE.SpotLight(0xffc400, 60, 30, Math.PI / 5, 0.4, 1.2);
+spot.position.set(0, 9, 0);
+spot.target.position.set(0, 0, 0);
+scene.add(spot, spot.target);
+
+// --- turntable platform ---
+const platform = new THREE.Group();
+scene.add(platform);
+const disc = new THREE.Mesh(
+  new THREE.CylinderGeometry(3.4, 3.6, 0.18, 64),
+  new THREE.MeshStandardMaterial({ color: 0x141a24, roughness: 0.35, metalness: 0.6 })
+);
+disc.position.y = -0.09;
+disc.receiveShadow = true;
+platform.add(disc);
+const ring = new THREE.Mesh(
+  new THREE.TorusGeometry(3.4, 0.045, 12, 100),
+  new THREE.MeshStandardMaterial({ color: 0xff5a00, emissive: 0xff5a00, emissiveIntensity: 1.6, roughness: 0.4 })
+);
+ring.rotation.x = Math.PI / 2;
+ring.position.y = 0.02;
+platform.add(ring);
+const ring2 = new THREE.Mesh(
+  new THREE.TorusGeometry(3.0, 0.02, 8, 100),
+  new THREE.MeshStandardMaterial({ color: 0xffc400, emissive: 0xffc400, emissiveIntensity: 1.2, roughness: 0.4 })
+);
+ring2.rotation.x = Math.PI / 2;
+ring2.position.y = 0.02;
+platform.add(ring2);
+
+// --- cars ---
+const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder); // the Meshy car GLBs are Meshopt-compressed
+const carGroup = new THREE.Group();
+scene.add(carGroup);
+const loaded = {};
+let current = 'fire';
+let loadedCount = 0;
+const loadMsg = document.getElementById('loadMsg');
+const loadBar = document.getElementById('loadBar');
+
+function normalize(obj) {
+  // Same ride-height fix as the game: lift so the lowest point sits on the platform.
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const s = 4.8 / Math.max(size.x, size.z);
+  obj.scale.setScalar(s);
+  const box2 = new THREE.Box3().setFromObject(obj);
+  obj.position.y -= box2.min.y - 0.02;
+  obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return obj;
+}
+
+function settle() {
+  // Called after EVERY load settles (success or failure). When all 3 are
+  // in, hide the loader and show the first car that actually loaded.
+  // (Old bug: the failure path incremented the count but never ran this,
+  // so a single failed GLB left every car invisible forever.)
+  loadedCount++;
+  loadBar.style.width = (loadedCount / 3 * 100) + '%';
+  if (loadedCount < 3) return;
+  loadMsg.style.display = 'none';
+  const firstOk = ['fire', 'stealth', 'white'].find((k) => loaded[k]);
+  if (firstOk) showCar(firstOk);
+  else document.getElementById('carName').textContent = 'FAILED TO LOAD CARS — CHECK CONNECTION';
+  window.__done = true;
+}
+
+const loadAll = Object.entries(CARS).map(([keyName, c]) =>
+  loader.loadAsync(c.file).then((g) => {
+    const obj = normalize(g.scene);
+    obj.visible = false;
+    carGroup.add(obj);
+    loaded[keyName] = obj;
+    settle();
+  }).catch((e) => {
+    console.error('Failed to load', c.file, e);
+    settle();
+  })
+);
+Promise.all(loadAll).catch(() => {});
+
+function showCar(keyName) {
+  current = keyName;
+  for (const [k, o] of Object.entries(loaded)) o.visible = (k === keyName);
+  document.getElementById('carName').textContent = CARS[keyName].label;
+  document.querySelectorAll('.carBtn').forEach((b) => b.classList.toggle('sel', b.dataset.car === keyName));
+}
+document.querySelectorAll('.carBtn').forEach((b) =>
+  b.addEventListener('click', () => showCar(b.dataset.car))
+);
+
+// --- orbit: drag (mouse left / touch) to rotate, wheel to zoom ---
+let azimuth = 0.6, polar = 1.15, radius = 8.5;
+let targetAz = azimuth, targetPol = polar, targetR = radius;
+let autoRotate = true;
+let dragging = false, lastX = 0, lastY = 0;
+
+const el = renderer.domElement;
+el.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; el.setPointerCapture(e.pointerId); });
+el.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  targetAz -= dx * 0.008;
+  targetPol = THREE.MathUtils.clamp(targetPol - dy * 0.006, 0.35, 1.45);
+});
+const endDrag = () => { dragging = false; };
+el.addEventListener('pointerup', endDrag);
+el.addEventListener('pointercancel', endDrag);
+el.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  targetR = THREE.MathUtils.clamp(targetR + Math.sign(e.deltaY) * 0.8, 5.5, 14);
+}, { passive: false });
+
+const spinBtn = document.getElementById('spinBtn');
+spinBtn.addEventListener('click', () => {
+  autoRotate = !autoRotate;
+  spinBtn.textContent = autoRotate ? '⟳ Auto-rotate: ON' : '⟳ Auto-rotate: OFF';
+  spinBtn.classList.toggle('on', autoRotate);
+});
+document.getElementById('shotBtn').addEventListener('click', () => {
+  alert('Untuk screenshot submit:\n1. Matikan Auto-rotate, lalu drag sampai dapat angle terbaik.\n2. Screenshot pakai tombol di HP / Print Screen di PC.\n3. Gambar mobilnya 3D asli dari game, bukan AI.');
+});
+
+// --- animate ---
+const target = new THREE.Vector3(0, 0.7, 0);
+function animate() {
+  requestAnimationFrame(animate);
+  if (autoRotate && !dragging) targetAz += 0.0035;
+  azimuth += (targetAz - azimuth) * 0.08;
+  polar += (targetPol - polar) * 0.08;
+  radius += (targetR - radius) * 0.08;
+  const sp = Math.sin(polar), cp = Math.cos(polar);
+  camera.position.set(
+    target.x + radius * sp * Math.sin(azimuth),
+    target.y + radius * cp,
+    target.z + radius * sp * Math.cos(azimuth)
+  );
+  camera.lookAt(target);
+  // The platform ring slowly pulses; the car itself stays still (camera orbits).
+  ring.material.emissiveIntensity = 1.4 + Math.sin(performance.now() * 0.002) * 0.4;
+  renderer.render(scene, camera);
+}
+animate();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
