@@ -179,6 +179,45 @@
   #tGas:active { background:rgba(52,224,122,.55); }
   #tBrake:active { background:rgba(255,59,48,.55); }
 
+  /* Labels inside the poster-overlay buttons: hidden on desktop (the poster
+     already draws the labels), shown in portrait where the poster is cropped. */
+  .lrTxt, .msCard .msTxt, .msCard .msSub, #msBack .msBackTxt { display:none; }
+
+  /* ---------- TOUCH HUD: keep the speed + item readouts clear of the drive
+     buttons (they sit at the same bottom corners on touch devices). The
+     speed goes under the pause button (top-right); the item slot goes just
+     above the steer buttons. (First try put the speed at bottom:112px, but
+     that is exactly where the boost/rocket button sits.) ---------- */
+  body.touch #hudSpeed { top:96px; bottom:auto; right:16px; }
+  body.touch #itemSlot { bottom:112px; }
+
+  /* ---------- PORTRAIT / NARROW (Dell 2026-12-09: HP portrait) ----------
+     The loading + mode-select posters are 16:9 landscape art. On a tall
+     phone the `cover` background crops to the centre slice, so the baked
+     LET'S RACE button and the Duel/Cup cards fall off-screen and the
+     invisible % overlay buttons land on empty poster. In portrait we show
+     REAL visible buttons instead. Desktop (landscape) is untouched. */
+  @media (max-aspect-ratio: 1/1) {
+    /* Loading: bar + % above a real gold LET'S RACE button at the bottom. */
+    #loadBarWrap { left:8%; width:84%; top:auto; bottom:23%; height:22px; }
+    #loadPct { left:auto; right:8%; top:auto; bottom:23%; transform:translateY(-50%); font-size:18px; }
+    #letsRaceBtn { left:10%; width:80%; top:auto; bottom:9%; height:9%; background:linear-gradient(90deg,#ff5a00,#ffc400); border:2px solid #ffc400; border-radius:99px; box-shadow:0 8px 30px rgba(255,90,0,.5); display:flex; align-items:center; justify-content:center; }
+    #letsRaceBtn .lrTxt { display:block; font-size:22px; font-weight:900; font-style:italic; letter-spacing:3px; color:#111; }
+    /* Mode select: the three cards become a vertical stack of real buttons. */
+    .msCard { left:8% !important; width:84% !important; height:70px !important; background:rgba(10,16,28,.9); border:2px solid #35b6ff; border-radius:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+    #msDuel { top:34%; } #msTime { top:45%; } #msCup { top:56%; border-color:#ffc400; }
+    .msCard .msTxt { display:block; font-size:18px; font-weight:900; font-style:italic; letter-spacing:2px; color:#fff; }
+    .msCard .msSub { display:block; font-size:11px; color:#9fb2cc; letter-spacing:1px; margin-top:2px; }
+    /* Bottom bar: the baked pills are cropped, so show the real buttons. */
+    #msBottom { flex-wrap:wrap; justify-content:center; width:94%; bottom:2%; gap:8px; }
+    #msBottom button { width:31%; height:40px; opacity:1; background:rgba(10,16,28,.88); border:1px solid rgba(255,255,255,.3); border-radius:99px; color:#fff; font-size:11px; }
+    #msBottom button#msAchv { width:31%; }
+    #msBack { left:12px; right:auto; top:12px; width:auto; height:auto; padding:10px 16px; background:rgba(10,16,28,.85); border:1px solid rgba(255,255,255,.3); border-radius:99px; }
+    #msBack .msBackTxt { display:block; font-size:12px; font-weight:800; letter-spacing:1px; color:#fff; }
+    /* Update banner: let it wrap instead of overflowing the narrow screen. */
+    #updateBanner { white-space:normal; width:92vw; justify-content:center; text-align:center; }
+  }
+
   /* ---------- RESULTS ---------- */
   #results { position:absolute; inset:0; z-index:35; display:flex; align-items:center; justify-content:center; background:rgba(5,8,13,.82); backdrop-filter:blur(3px); }
   #results .card { width:min(480px,92vw); background:#141d2c; border:1px solid #2a3a52; border-radius:18px; padding:28px 24px; text-align:center; }
@@ -218,7 +257,7 @@
       if(b) b.style.width='3%'; if(t) t.textContent='3%'; })();
   </script>
   <div id="loadMsg">Preparing engines…</div>
-  <button id="letsRaceBtn" class="hidden" aria-label="Let's Race"></button>
+  <button id="letsRaceBtn" class="hidden" aria-label="Let's Race"><span class="lrTxt">LET'S RACE</span></button>
 </div>
 
 <!-- MODE SELECT (Dell's poster) -->
@@ -227,10 +266,10 @@
        FUNCTIONAL one: it shows the coins earned by racing, saved in
        localStorage (darestormCoins). No diamond, no fake number. -->
   <span class="coinPill" id="msCoinTop"><span class="coinIcon"></span> <b id="coinBalance">0</b></span>
-  <button class="msCard" id="msDuel" data-mode="duel" aria-label="1 vs 1"></button>
-  <button class="msCard" id="msTime" data-mode="time" aria-label="Time Trial"></button>
-  <button class="msCard" id="msCup" data-mode="cup" aria-label="Cup Tournament"></button>
-  <button id="msBack" aria-label="Back"></button>
+  <button class="msCard" id="msDuel" data-mode="duel" aria-label="1 vs 1"><span class="msTxt">DUEL</span><span class="msSub">1 vs 1 · Beat a rival</span></button>
+  <button class="msCard" id="msTime" data-mode="time" aria-label="Time Trial"><span class="msTxt">TIME TRIAL</span><span class="msSub">Beat the Clock</span></button>
+  <button class="msCard" id="msCup" data-mode="cup" aria-label="Cup Tournament"><span class="msTxt">DARESTORM CUP</span><span class="msSub">Tournament · 10 cars · 4 rounds</span></button>
+  <button id="msBack" aria-label="Back"><span class="msBackTxt">‹ BACK</span></button>
   <div id="msBottom">
     <button id="msGarage" aria-label="Garage">GARAGE</button>
     <button id="msShop" aria-label="Shop">SHOP</button>
@@ -499,7 +538,7 @@ const $ = id => document.getElementById(id);
 // version.json with a fresh fetch; if the server has a newer build, it
 // shows the update banner instead of silently staying stale.
 // RULE: bump GAME_VERSION + version.json on EVERY push (UTC YYYYMMDD-HHMM).
-const GAME_VERSION = '20261210-0320';
+const GAME_VERSION = '20261210-0335';
 let updateDismissed = false;
 function showUpdateBanner() { if (!updateDismissed) $('updateBanner').classList.remove('hidden'); }
 async function checkGameVersion() {
