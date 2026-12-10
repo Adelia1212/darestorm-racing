@@ -19,9 +19,12 @@
   #loadBarWrap { position:absolute; left:24%; top:81.4%; width:53.3%; height:28px; background:#14100c; border-radius:99px; margin:0; overflow:hidden; border:2px solid #3a2a18; }
   #loadBar { height:100%; width:0%; background:linear-gradient(90deg,#ff5a00,#ffc400); border-radius:99px; transition:width .25s; }
   #loadPct { position:absolute; left:73.5%; top:81.4%; transform:translateY(-50%); margin:0; font-size:22px; font-weight:900; font-style:italic; color:#fff; text-shadow:0 2px 8px rgba(0,0,0,.8); letter-spacing:1px; }
-  /* LET'S RACE: invisible HTML button over the poster's baked-in button (measured yellow core x 75.8–97.4%, y 86.0–96.8%; overlay lowered to top 87% / height 12% so it covers the whole button down to the bottom edge, Dell 2026-12-09: "kurang kebawah"). Hover stays transparent, no gold outline (Dell: "harus transparan juga"). */
-  #letsRaceBtn { position:absolute; left:76.0%; top:87.0%; width:21.5%; height:12.0%; background:transparent; border:3px solid transparent; border-radius:12px; cursor:pointer; padding:0; }
-  #letsRaceBtn:hover { border-color:transparent; box-shadow:none; }
+  /* LET'S RACE: the v6 poster has NO baked-in button, so the HTML button must
+     be a REAL visible gold button on desktop too (it was transparent, relying
+     on the old poster's baked button — that is why nothing appeared at 100%). */
+  #letsRaceBtn { position:absolute; left:76.0%; top:87.0%; width:21.5%; height:12.0%; background:linear-gradient(90deg,#ff5a00,#ffc400); border:2px solid #ffc400; border-radius:99px; box-shadow:0 8px 30px rgba(255,90,0,.5); cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center; }
+  #letsRaceBtn:hover { border-color:#fff; box-shadow:0 8px 36px rgba(255,90,0,.7); }
+  #letsRaceBtn .lrTxt { display:block; font-size:clamp(18px,2vw,28px); font-weight:900; font-style:italic; letter-spacing:3px; color:#111; }
   /* MODE SELECT screen — live 3D night-city scene (Dell's prototype,
      connected 2026-12-10) + visible neon cards. No more baked poster. */
   #modeSelect { position:absolute; inset:0; z-index:35; background:#05091d; overflow:hidden; }
@@ -203,11 +206,9 @@
   #tGas:active { background:rgba(52,224,122,.55); }
   #tBrake:active { background:rgba(255,59,48,.55); }
 
-  /* Label inside the LET'S RACE poster button: hidden on desktop (the poster
-     draws it), shown in portrait where the poster is cropped. (Mode-select
-     card/back labels are real visible text now — the 3D scene has no baked
-     labels — so they are NOT hidden here.) */
-  .lrTxt { display:none; }
+  /* The LET'S RACE label is real visible text (the v6 poster has no baked
+     button), so it is NOT hidden on desktop. (Mode-select card/back labels
+     are real visible text now too — the 3D scene has no baked labels.) */
 
   /* ---------- TOUCH HUD: keep the speed + item readouts clear of the drive
      buttons (they sit at the same bottom corners on touch devices). The
@@ -580,7 +581,7 @@ const $ = id => document.getElementById(id);
 // version.json with a fresh fetch; if the server has a newer build, it
 // shows the update banner instead of silently staying stale.
 // RULE: bump GAME_VERSION + version.json on EVERY push (UTC YYYYMMDD-HHMM).
-const GAME_VERSION = '20261210-0513';
+const GAME_VERSION = '20261210-0531';
 let updateDismissed = false;
 function showUpdateBanner() { if (!updateDismissed) $('updateBanner').classList.remove('hidden'); }
 async function checkGameVersion() {
