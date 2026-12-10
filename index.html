@@ -112,10 +112,11 @@
   .modeCard .name { font-weight:800; font-size:15px; letter-spacing:1px; margin-top:6px; }
   .modeCard .desc { font-size:12px; color:#8fa3bf; margin-top:4px; line-height:1.4; }
   .trackRow { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
-  .trackCard { width:200px; padding:16px 12px; border-radius:14px; background:#141d2c; border:2px solid #26344a; cursor:pointer; text-align:center; transition:transform .15s, border-color .15s, box-shadow .15s; }
+  .trackCard { width:200px; padding:12px; border-radius:14px; background:#141d2c; border:2px solid #26344a; cursor:pointer; text-align:center; transition:transform .15s, border-color .15s, box-shadow .15s; overflow:hidden; }
   .trackCard:hover { transform:translateY(-3px); }
   .trackCard.sel { border-color:#35b6ff; box-shadow:0 0 24px rgba(53,182,255,.4); background:#16202e; }
-  .trackCard .icon { font-size:32px; }
+  /* Track poster image (Dell 2026-12-09: a poster in each box, not an emoji/flag/letter). */
+  .trackCard .trackPoster { width:100%; height:110px; object-fit:cover; border-radius:10px; display:block; }
   .trackCard .name { font-weight:800; font-size:15px; letter-spacing:1px; margin-top:6px; }
   .trackCard .desc { font-size:12px; color:#8fa3bf; margin-top:4px; line-height:1.4; }
   #startBtn { margin-top:26px; padding:16px 64px; font-size:20px; font-weight:900; letter-spacing:3px; font-style:italic; color:#111; background:linear-gradient(90deg,#ff5a00,#ffc400); border:none; border-radius:99px; cursor:pointer; box-shadow:0 8px 30px rgba(255,90,0,.45); }
@@ -338,32 +339,32 @@
     <h2>Circuit — 6 Tracks · All Blue Sky</h2>
     <div class="trackRow" id="trackRow">
       <div class="trackCard sel" data-track="velocity">
-        <div class="icon">🏁</div>
+        <img class="trackPoster" src="track-velocity.png" alt="Velocity Circuit">
         <div class="name">VELOCITY CIRCUIT</div>
         <div class="desc">No. 1 · White/red curb blocks along the road · Classic green circuit · 1.4 km</div>
       </div>
       <div class="trackCard" data-track="letterB">
-        <div class="icon">🅱️</div>
+        <img class="trackPoster" src="track-letterB.png" alt="Letter B">
         <div class="name">LETTER B</div>
         <div class="desc">No. 2 · CITY — buildings with lit windows beside the road · 1.4 km</div>
       </div>
       <div class="trackCard" data-track="worm">
-        <div class="icon">🪱</div>
+        <img class="trackPoster" src="track-worm.png" alt="Worm Circuit">
         <div class="name">WORM CIRCUIT</div>
         <div class="desc">No. 3 · FOREST — dense pines, the snake winds through trees · 1.4 km</div>
       </div>
       <div class="trackCard" data-track="speedway">
-        <div class="icon">💨</div>
+        <img class="trackPoster" src="track-speedway.png" alt="Speedway">
         <div class="name">SPEEDWAY</div>
         <div class="desc">No. 4 · COAST — sea + sand + palms beside the road · 1.4 km</div>
       </div>
       <div class="trackCard" data-track="uturn">
-        <div class="icon">↩️</div>
+        <img class="trackPoster" src="track-uturn.png" alt="U-Turn Park">
         <div class="name">U-TURN PARK</div>
         <div class="desc">No. 5 · MOUNTAIN — rocky snowy peaks beside the road · 1.4 km</div>
       </div>
       <div class="trackCard" data-track="kidney">
-        <div class="icon">🫘</div>
+        <img class="trackPoster" src="track-kidney.png" alt="Kidney Ring">
         <div class="name">KIDNEY RING</div>
         <div class="desc">No. 6 · DESERT — sand, cacti + dunes beside the road · 1.4 km</div>
       </div>
@@ -2397,7 +2398,8 @@ function renderTrackSelect() {
     const t = TRACKS[key];
     const d = document.createElement('div');
     d.className = 'trackCard' + (key === S.track ? ' sel' : '');
-    d.innerHTML = `<div class="icon">${{velocity:'🏁',letterB:'🅱️',worm:'🪱',speedway:'💨',uturn:'↩️',kidney:'🫘'}[key] || '🏁'}</div><div class="name">${t.name}</div><div class="desc">${t.desc} · 1.4 km</div>`;
+    // Poster image in each box (Dell 2026-12-09: a poster, not an emoji/flag/letter).
+    d.innerHTML = `<img class="trackPoster" src="track-${key}.png" alt="${t.name}"><div class="name">${t.name}</div><div class="desc">${t.desc} · 1.4 km</div>`;
     d.addEventListener('click', () => { setTrack(key); renderTrackSelect(); beep(990, 0.08, 0.15); });
     row.appendChild(d);
   }
