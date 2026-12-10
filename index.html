@@ -1068,6 +1068,32 @@ function buildTrackVisuals() {
   banner.position.x -= t0.x * 0.35; banner.position.z -= t0.z * 0.35;
   trackGroup.add(banner);
 
+  // --- START / FINISH painted on the road (Dell 2026-12-09) ---
+  // START just before the checkered line, FINISH just after it. Large white
+  // letters on the asphalt so the driver reads them on approach.
+  function roadText(word, u, color) {
+    const tex = canvasTex(1024, 256, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      g.fillStyle = color; g.font = '900 150px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 10; g.shadowOffsetY = 6;
+      g.fillText(word, w / 2, h / 2);
+    });
+    const pt = trackCurve.getPointAt(((u % 1) + 1) % 1);
+    const tt = trackCurve.getTangentAt(((u % 1) + 1) % 1);
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(16, 4),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
+    );
+    m.rotation.x = -Math.PI / 2;
+    // +PI: the flat road plane shows the texture rotated 180 deg (upside
+    // down) from the chase camera, so rotate it back (START read as TRATS).
+    m.rotation.z = Math.atan2(tt.x, tt.z) + Math.PI;
+    m.position.set(pt.x, 0.05, pt.z);
+    trackGroup.add(m);
+  }
+  roadText('START', 0.996, '#ffffff');
+  roadText('FINISH', 0.004, '#ffc400');
+
   // --- Grandstands near start + crowd dots ---
   const standMat = new THREE.MeshStandardMaterial({ color: 0xe8ecf2, roughness: 0.8 });
   const standMat2 = new THREE.MeshStandardMaterial({ color: 0xff5a00, roughness: 0.7 });
@@ -1906,6 +1932,34 @@ function readInput() {
   };
 }
 
+// ---------- Player-vs-rival collision (Dell 2026-12-09) ----------
+// Rivals used to ghost straight through the player. Now they are solid: when
+// the player overlaps a rival, the player is pushed out and slowed (a bump),
+// and the rival gets a small shove. Simple radial push, no jitter.
+function collideRivals(dt) {
+  const p = S.player;
+  if (!p || S.phase !== 'racing') return;
+  const px = p.obj.position.x, pz = p.obj.position.z;
+  for (const r of S.rivals) {
+    if (r.finished) continue;
+    const dx = px - r.obj.position.x, dz = pz - r.obj.position.z;
+    const d2 = dx * dx + dz * dz;
+    const minD = 3.0; // ~ car width + margin
+    if (d2 < minD * minD && d2 > 0.0001) {
+      const d = Math.sqrt(d2);
+      const nx = dx / d, nz = dz / d;
+      const push = (minD - d);
+      // Push the player out of the overlap.
+      p.obj.position.x += nx * push;
+      p.obj.position.z += nz * push;
+      // Bump: slow the player, shove the rival a little.
+      p.speed = Math.max(0, p.speed - 8 * dt);
+      r.obj.position.x -= nx * push * 0.35;
+      r.obj.position.z -= nz * push * 0.35;
+    }
+  }
+}
+
 // ---------- Player physics ----------
 function stepPlayer(dt) {
   const p = S.player;
@@ -2035,9 +2089,15 @@ function updateRacerProgress(r, n) {
   // checkpoint: next checkpoint u
   const nextCp = checkpointU(r.checkpoint);
   const du = ((u - nextCp) % 1 + 1) % 1;
-  if (du < 0.02 || du > 0.98) {
+  // The start/finish line (nextCp === 0) must only trigger AFTER the car has
+  // actually crossed it (Dell 2026-12-09: the finish fired ~27 m BEFORE the
+  // line, so the car looked like it stopped short of the finish). Regular
+  // checkpoints keep the ±2% window; the line uses a tight after-only window.
+  const isLine = nextCp === 0;
+  const nearCp = isLine ? (du < 0.008) : (du < 0.02 || du > 0.98);
+  if (nearCp) {
     // crossed checkpoint line (allow wrap)
-    if (Math.abs(((u - nextCp) % 1 + 1.5) % 1 - 0.5) < 0.03) {
+    if (Math.abs(((u - nextCp) % 1 + 1.5) % 1 - 0.5) < (isLine ? 0.012 : 0.03)) {
       r.checkpoint = (r.checkpoint + 1) % CHECKPOINTS;
       if (r.checkpoint === 0 && r.lap <= CFG.laps) {
         // completed a lap (crossed start after all checkpoints)
@@ -2120,10 +2180,55 @@ function showMsg(text, cls, ms) {
   msgTimer = setTimeout(() => el.classList.remove('show'), ms || 1200);
 }
 
+// ---------- Confetti (Dell 2026-12-09: paper rain from the sky on finish) ----------
+// Colourful paper pieces that burst above the finish line and flutter down.
+const confettiGroup = new THREE.Group();
+scene.add(confettiGroup);
+const confettiPieces = [];
+const CONFETTI_COLORS = [0xff3b30, 0xffc400, 0x2ecc71, 0x3498db, 0xff6bff, 0xff8a00, 0xffffff];
+function spawnConfetti() {
+  const c = S.player ? S.player.obj.position : new THREE.Vector3(0, 0, 0);
+  for (let i = 0; i < 220; i++) {
+    const col = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.55 + Math.random() * 0.45, 0.35 + Math.random() * 0.3),
+      new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true })
+    );
+    m.position.set(
+      c.x + (Math.random() - 0.5) * 18,
+      10 + Math.random() * 8,
+      c.z + (Math.random() - 0.5) * 18
+    );
+    m.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+    confettiGroup.add(m);
+    confettiPieces.push({
+      m, vy: 2.2 + Math.random() * 2.0, sway: 1 + Math.random() * 2,
+      swayPh: Math.random() * Math.PI * 2, spin: (Math.random() - 0.5) * 6,
+      life: 6 + Math.random() * 2,
+    });
+  }
+}
+function stepConfetti(dt) {
+  for (let i = confettiPieces.length - 1; i >= 0; i--) {
+    const p = confettiPieces[i];
+    p.life -= dt;
+    p.m.position.y -= p.vy * dt;
+    p.m.position.x += Math.sin(performance.now() * 0.001 * p.sway + p.swayPh) * dt * 1.6;
+    p.m.rotation.x += p.spin * dt;
+    p.m.rotation.y += p.spin * 0.7 * dt;
+    if (p.life <= 0 || p.m.position.y <= 0.05) {
+      confettiGroup.remove(p.m);
+      p.m.geometry.dispose(); p.m.material.dispose();
+      confettiPieces.splice(i, 1);
+    }
+  }
+}
+
 // ---------- Finish ----------
 function finishRace() {
   S.phase = 'finished';
   updateEngine(0);
+  spawnConfetti();   // paper rain from the sky on finish
   const p = S.player;
   const totalMs = p.finishMs - S.race.startMs;
   const sorted = [...S.race.racers].sort((a,b) => (a.finishMs || Infinity) - (b.finishMs || Infinity));
@@ -2385,6 +2490,9 @@ function animate() {
         updateItemBoxes(now);
         updateHUD();
       }
+      stepConfetti(dt);   // paper rain falls after the finish
+      // rival collision (Dell 2026-12-09: rivals ghosted through the player)
+      if (S.phase === 'racing') collideRivals(dt);
       // chase camera (S.camLock pins the camera for close-up shots)
       if (S.camLock) {
         camera.position.set(S.camLock.x, S.camLock.y, S.camLock.z);
@@ -2412,6 +2520,7 @@ window.__race = {
   get trackLen() { return trackLen; },
   get itemBoxes() { return itemBoxes; },
   get bombs() { return bombs; },
+  get confettiCount() { return confettiPieces.length; },
   // Audio state (debug): live node values for verification.
   get audio() {
     if (!AC) return { ctx: null };
