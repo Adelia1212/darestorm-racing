@@ -192,6 +192,7 @@
   .resBtns { display:flex; gap:10px; justify-content:center; margin-top:20px; flex-wrap:wrap; }
   .resBtns button { padding:12px 26px; font-size:15px; font-weight:800; letter-spacing:1px; border-radius:99px; cursor:pointer; border:none; }
   #againBtn { background:linear-gradient(90deg,#ff5a00,#ffc400); color:#111; }
+  #nextRoundBtn { background:linear-gradient(90deg,#ff5a00,#ffc400); color:#111; }
   #menuBtn { background:#223049; color:#fff; }
 
   /* ---------- COUNTDOWN ---------- */
@@ -332,17 +333,17 @@
       <div class="modeCard sel" data-mode="time">
         <div class="icon">⏱️</div>
         <div class="name">TIME ATTACK</div>
-        <div class="desc">You vs the clock · 3 laps · Chase your best lap</div>
+        <div class="desc">You vs the clock · 5 laps · Chase your best lap</div>
       </div>
       <div class="modeCard" data-mode="duel">
         <div class="icon">⚔️</div>
         <div class="name">DUEL · 1 vs 1</div>
-        <div class="desc">Head-to-head vs a rival driver · 3 laps · Winner takes all</div>
+        <div class="desc">Head-to-head vs a rival driver · 5 laps · Winner takes all</div>
       </div>
       <div class="modeCard" data-mode="cup">
         <div class="icon">🏆</div>
         <div class="name">DARESTORM CAP</div>
-        <div class="desc">Tournament · 10 cars on the grid · 3 laps · Fight for P1</div>
+        <div class="desc">Tournament · 10 cars · 4 rounds · 5 laps · Fight for P1</div>
       </div>
     </div>
   </div>
@@ -390,7 +391,7 @@
 <!-- HUD -->
 <div id="hud" class="hidden">
   <div id="hudTop">
-    <div class="hudBox" id="hudLap">LAP <span id="lapNum">1</span><small>/3</small></div>
+    <div class="hudBox" id="hudLap">LAP <span id="lapNum">1</span><small>/5</small></div>
     <div class="hudBox" id="hudTime"><small>TOTAL TIME</small><span id="timeNum">0:00.000</span></div>
     <div class="hudBox" id="hudPosBox"><div id="hudPos">P1<small id="posOf">/1</small></div></div>
   </div>
@@ -421,6 +422,7 @@
     <div id="resCoins" style="margin-top:10px; font-size:17px; font-weight:900; color:#ffc400;"></div>
     <div id="resTable"></div>
     <div class="resBtns">
+      <button id="nextRoundBtn" class="hidden">NEXT ROUND ≫</button>
       <button id="againBtn">RACE AGAIN</button>
       <button id="menuBtn">MAIN MENU</button>
     </div>
@@ -447,7 +449,7 @@ import { MeshoptDecoder } from './meshopt_decoder.module.js';
 
 // ---------- Config ----------
 const CFG = {
-  laps: 3,
+  laps: 5, // Dell 2026-12-09: 5 laps so a race is a bit longer (was 3)
   trackWidth: 20,      // widened 2026-12-09 (Dell: road too narrow, no room when cars line up)
   maxSpeed: 62,          // m/s ~ 223 km/h
   accel: 26,
@@ -478,6 +480,8 @@ const S = {
   player: null,     // { obj, speed, heading, ... }
   rivals: [],       // rival race objects
   race: null,
+  cup: null,        // active Cup tournament { round, entries } or null
+  playerPace: 0,    // smoothed player speed (m/s) — rivals match this (skill-matched difficulty)
   keys: {},
   touch: { left:false, right:false, gas:false, brake:false },
   bestLap: null,
@@ -495,7 +499,7 @@ const $ = id => document.getElementById(id);
 // version.json with a fresh fetch; if the server has a newer build, it
 // shows the update banner instead of silently staying stale.
 // RULE: bump GAME_VERSION + version.json on EVERY push (UTC YYYYMMDD-HHMM).
-const GAME_VERSION = '20261210-0240';
+const GAME_VERSION = '20261210-0320';
 let updateDismissed = false;
 function showUpdateBanner() { if (!updateDismissed) $('updateBanner').classList.remove('hidden'); }
 async function checkGameVersion() {
@@ -522,6 +526,17 @@ const loadBar = $('loadBar'), loadPct = $('loadPct'), loadMsg = $('loadMsg');
 const COIN_KEY = 'darestormCoins';
 const CUP_ENTRY = 500;                 // coins to enter a Cup tournament
 const CUP_PRIZES = { 1: 2500, 2: 1500, 3: 1000 }; // 1st-3rd ONLY (Dell 2026-12-09). Pool 10 x 500 = 5000 = 2500+1500+1000 exactly; 4th-10th get nothing.
+// Cup tournament bracket (Dell 2026-12-09): elimination by rank.
+// Round 1: 10 racers, top 8 advance. Round 2: 8 racers, top 4 advance.
+// Semifinal: 4 racers, top 2 advance to the Final. Final: 1 vs 1 decides
+// the champion. Prizes (pool 5000): Champion 2500, Runner-up 1500,
+// 3rd place (the better semifinal loser) 1000.
+const CUP_ROUNDS = [
+  { name: 'ROUND 1', cut: 8 },
+  { name: 'ROUND 2', cut: 4 },
+  { name: 'SEMIFINAL', cut: 2 },
+  { name: 'FINAL', cut: 1 },
+];
 const DUEL_WIN = 200, DUEL_LOSE = 50, TIME_REWARD = 100, COIN_PICKUP = 25;
 function loadCoins() { try { return Math.max(0, parseInt(localStorage.getItem(COIN_KEY) || '0', 10) || 0); } catch(e) { return 0; } }
 function fmtCoins(n) { return Math.floor(n).toLocaleString('en-US'); }
@@ -1938,16 +1953,31 @@ function startRace() {
   const player = makeRacer(S.car, 'YOU', true);
   racers.push(player);
   S.player = player;
+  // Skill-matched difficulty: rivals start at the old base pace and then
+  // adapt to the player's real pace (see stepPlayer / stepRival).
+  S.playerPace = CFG.maxSpeed * 0.78;
 
   if (S.mode === 'duel') {
     const rivalKey = S.car === 'fire' ? 'stealth' : 'fire';
     const rival = makeRacer(rivalKey, RIVAL_NAMES[0], false);
     racers.push(rival); S.rivals.push(rival);
   } else if (S.mode === 'cup') {
-    const keys = ['fire','stealth','white'];
-    for (let i = 0; i < 9; i++) {
-      const rival = makeRacer(keys[i % 3], RIVAL_NAMES[i], false);
-      racers.push(rival); S.rivals.push(rival);
+    // Tournament grid: the surviving entries (Round 1: YOU + 9 rivals;
+    // later rounds only the racers who advanced). Falls back to a fresh
+    // 10-car grid if no tournament is active (e.g. debug start).
+    const entries = S.cup ? S.cup.entries : null;
+    if (entries) {
+      for (const e of entries) {
+        if (e.isPlayer) continue; // player already created above
+        const rival = makeRacer(e.car, e.name, false);
+        racers.push(rival); S.rivals.push(rival);
+      }
+    } else {
+      const keys = ['fire','stealth','white'];
+      for (let i = 0; i < 9; i++) {
+        const rival = makeRacer(keys[i % 3], RIVAL_NAMES[i], false);
+        racers.push(rival); S.rivals.push(rival);
+      }
     }
   }
   // shuffle grid (player starts mid-pack in cup, last in duel for drama)
@@ -2092,6 +2122,18 @@ function stepPlayer(dt) {
   if (Math.abs(p.speed) < 0.05 && !inp.up && !inp.down) p.speed = 0;
   p.speed = Math.max(-CFG.reverseMax, Math.min(maxSpd, p.speed));
 
+  // Skill-matched difficulty (Dell 2026-12-09): track the player's pace
+  // (smoothed speed) so rivals can match it. The pace target is floored
+  // at 10 m/s (never 0): a stopped player still leaves the field crawling
+  // at ~12-20 m/s instead of freezing, and the pace keeps tracking DOWN
+  // when the player slows. (The old `> 10` guard froze the pace at
+  // ~29 m/s, so rivals never slowed when the player stopped — verified
+  // headless 2026-12-09: rival 40.7 m/s with the player at 0.2 m/s.)
+  // stepPlayer only runs while racing, so the countdown can't drag the
+  // pace down before GO.
+  const paceTarget = Math.max(Math.abs(p.speed), 10);
+  S.playerPace += (paceTarget - S.playerPace) * Math.min(1, dt * 0.5);
+
   // steering (less at high speed, but still enough to make the corners)
   // 0.35 (was 0.45): at speed the yaw is 1.4*0.65 = 0.91 rad/s, so the car
   // can still turn on sweepers without crawling, and hairpins work at low speed.
@@ -2168,10 +2210,18 @@ function stepRival(r, dt, now) {
   const latTarget = Math.sin(r.wobble * 0.7 + r.skill * 9) * 3.0;
   r.latOffset += (latTarget - r.latOffset) * dt * 0.8;
 
-  // Rubber-band: rivals slightly faster when behind the player, slower when far ahead.
+  // Skill-matched rivals (Dell 2026-12-09): the field's pace follows the
+  // PLAYER's pace, so the race is decided by skill, not by a fixed speed
+  // gap. A rival's cruise target is 1.12x–1.24x the player's pace (by
+  // skill): rivals lose a bit of it in corners, so their lap times end up
+  // ~0.95x–1.05x the player's — the slowest is beatable, the fastest
+  // needs real driving (or nitro) to beat. Slow player → slow field,
+  // fast player → fast field.
   const playerProg = S.player.progress;
   const gap = playerProg - r.progress;
-  let target = CFG.maxSpeed * (0.70 + r.skill * 0.08);
+  const pace = S.playerPace || CFG.maxSpeed * 0.78;
+  let target = pace * (1.12 + (r.skill - 0.85) * 0.80);
+  target = Math.max(20, Math.min(CFG.maxSpeed, target));
   if (gap > 0.05) target *= 1.03;       // player ahead -> rival pushes
   else if (gap < -0.08) target *= 0.94; // rival far ahead -> eases off
 
@@ -2202,6 +2252,22 @@ function stepRival(r, dt, now) {
   r.obj.rotation.y = r.heading;
   updateRacerProgress(r, { u: r.u, point: p });
   checkItemPickup(r);
+}
+
+// Finish roll-through (Dell 2026-12-09): after crossing the line, a car
+// keeps driving INTO the finish gate instead of stopping dead on the line.
+// It follows the track (keeps its lateral offset) and coasts to a stop
+// past the gantry (~100 m). Called every frame while phase is 'finished'.
+function rollThrough(r, dt) {
+  if (!r || Math.abs(r.speed) < 0.05) { if (r) r.speed = 0; return; }
+  r.speed = Math.max(0, r.speed - 12 * dt); // coast down, ~100 m from 50 m/s
+  r.u = (r.u + (r.speed * dt) / trackLen) % 1;
+  const pt = trackCurve.getPointAt(r.u);
+  const tg = trackCurve.getTangentAt(r.u);
+  const lat = (r.finishLat != null ? r.finishLat : r.latOffset || 0);
+  r.obj.position.set(pt.x + (-tg.z) * lat, 0, pt.z + (tg.x) * lat);
+  r.heading = Math.atan2(tg.x, tg.z);
+  r.obj.rotation.y = r.heading;
 }
 
 // ---------- Lap / progress ----------
@@ -2244,6 +2310,8 @@ function updateRacerProgress(r, n) {
         }
         if (r.lap > CFG.laps && !r.finished) {
           r.finished = true; r.finishMs = now;
+          // Lateral offset at the line, for the finish roll-through.
+          r.finishLat = r.isPlayer ? nearestOnTrack(r.obj.position).lat : r.latOffset;
           if (r.isPlayer) finishRace();
         }
       }
@@ -2272,6 +2340,9 @@ function fmtGap(ms) {
 }
 function updateStandings() {
   if (!S.race) return;
+  // Cup tournaments: show the round in the standings header.
+  const stH3 = document.querySelector('#standings h3');
+  if (stH3) stH3.textContent = (S.mode === 'cup' && S.cup) ? 'STANDINGS · ' + CUP_ROUNDS[S.cup.round - 1].name : 'STANDINGS';
   const sorted = [...S.race.racers].sort((a,b) => {
     if (a.finished && b.finished) return a.finishMs - b.finishMs;
     if (a.finished) return -1;
@@ -2359,39 +2430,113 @@ function finishRace() {
   spawnConfetti();   // paper rain from the sky on finish
   const p = S.player;
   const totalMs = p.finishMs - S.race.startMs;
-  const sorted = [...S.race.racers].sort((a,b) => (a.finishMs || Infinity) - (b.finishMs || Infinity));
+  // Round order: finished racers by time, then by progress — the same rule
+  // as the live standings, so the advancing set is the true top N even
+  // though some rivals are still racing when the player finishes.
+  const sorted = [...S.race.racers].sort((a,b) => {
+    if (a.finished && b.finished) return a.finishMs - b.finishMs;
+    if (a.finished) return -1;
+    if (b.finished) return 1;
+    return b.progress - a.progress;
+  });
   const myPos = sorted.indexOf(p) + 1;
   const title = $('resTitle'), sub = $('resSub');
+  // Cup round info BEFORE the branch (the branch may advance or clear S.cup).
+  const cupRound = (S.mode === 'cup' && S.cup) ? S.cup.round : 0;
+  const cupCut = cupRound ? CUP_ROUNDS[cupRound - 1].cut : 0;
+  let earned = 0, earnTxt = '', cupNext = false;
   if (S.mode === 'time') {
     title.textContent = 'TIME ATTACK COMPLETE';
     title.className = 'gold';
     sub.textContent = 'Total ' + fmtTime(totalMs) + ' · Best lap ' + fmtTime(p.bestLapMs);
+    earned = TIME_REWARD;
+  } else if (S.mode === 'cup' && S.cup) {
+    // --- Cup tournament: elimination by rank (Dell 2026-12-09) ---
+    const rd = CUP_ROUNDS[cupRound - 1];
+    const advanced = sorted.slice(0, rd.cut);
+    const meAdvanced = advanced.includes(p);
+    if (cupRound === 4) {
+      // Final: 1 vs 1 decides the champion.
+      earned = CUP_PRIZES[myPos] || 0;
+      if (myPos === 1) {
+        title.textContent = '🏆 TOURNAMENT CHAMPION!';
+        title.className = 'gold';
+        sub.textContent = 'You won the Final 1 vs 1 · ' + fmtTime(totalMs);
+      } else {
+        title.textContent = 'RUNNER-UP';
+        title.className = 'silver';
+        sub.textContent = 'You lost the Final 1 vs 1 · ' + fmtTime(totalMs);
+      }
+      S.cup = null; // tournament over
+    } else if (meAdvanced) {
+      // Through to the next round — no prize yet, prizes are decided at the end.
+      const nextRd = CUP_ROUNDS[cupRound];
+      title.textContent = 'P' + myPos + ' — THROUGH TO ' + nextRd.name;
+      title.className = 'gold';
+      sub.textContent = rd.name + ' complete · Top ' + rd.cut + ' advance · You are P' + myPos + ' · ' + fmtTime(totalMs);
+      // Next round grid = the advancing racers, in this round's finish order.
+      S.cup.entries = advanced.map(r => ({ name: r.name, car: r.carKey, isPlayer: r.isPlayer }));
+      S.cup.round = cupRound + 1;
+      cupNext = true;
+    } else if (cupRound === 3 && myPos === 3) {
+      // Semifinal: the better semifinal loser takes 3rd place overall.
+      earned = CUP_PRIZES[3];
+      title.textContent = 'P3 FINISH — 3RD PLACE';
+      title.className = 'silver';
+      sub.textContent = 'Semifinal P3 · Top 2 went to the Final · ' + fmtTime(totalMs);
+      S.cup = null; // tournament over
+    } else {
+      // Eliminated: rank below the cut.
+      title.textContent = 'ELIMINATED';
+      title.className = 'bronze';
+      sub.textContent = rd.name + ' P' + myPos + ' · Only the top ' + rd.cut + ' advance · Your tournament ends here';
+      S.cup = null; // tournament over
+    }
   } else if (myPos === 1) {
     title.textContent = S.mode === 'duel' ? 'DUEL WON!' : '🏆 TOURNAMENT CHAMPION!';
     title.className = 'gold';
     sub.textContent = 'You beat ' + (S.race.racers.length - 1) + ' rival driver' + (S.race.racers.length > 2 ? 's' : '') + ' · ' + fmtTime(totalMs);
+    earned = S.mode === 'duel' ? DUEL_WIN : (CUP_PRIZES[myPos] || 0);
   } else {
     title.textContent = 'P' + myPos + ' FINISH';
     title.className = myPos <= 3 ? 'silver' : 'bronze';
     sub.textContent = 'Total ' + fmtTime(totalMs) + ' · Best lap ' + fmtTime(p.bestLapMs);
+    earned = S.mode === 'duel' ? DUEL_LOSE : (S.mode === 'cup' ? (CUP_PRIZES[myPos] || 0) : TIME_REWARD);
   }
   // --- Coin rewards (win or lose you earn; winners earn more) ---
-  let earned = 0;
-  if (S.mode === 'duel') earned = myPos === 1 ? DUEL_WIN : DUEL_LOSE;
-  else if (S.mode === 'cup') earned = CUP_PRIZES[myPos] || 0;  // 4th-10th: no prize
-  else earned = TIME_REWARD;
   addCoins(earned);
-  const earnTxt = S.mode === 'cup'
-    ? (myPos <= 3
-      ? '<span class="coinIcon"></span> +' + fmtCoins(earned) + ' coins · P' + myPos + ' prize · Balance ' + fmtCoins(S.coins)
-      : '<span class="coinIcon"></span> No prize · Balance ' + fmtCoins(S.coins))
-    : '<span class="coinIcon"></span> +' + fmtCoins(earned) + ' coins earned · Balance ' + fmtCoins(S.coins);
+  // Tournament: read the balance AFTER the prize was added (the old code
+  // read it before, so the results screen showed a stale balance).
+  if (S.mode === 'cup' && cupRound) {
+    earnTxt = earned > 0
+      ? '<span class="coinIcon"></span> +' + fmtCoins(earned) + ' coins · Balance ' + fmtCoins(S.coins)
+      : (cupNext
+        ? '<span class="coinIcon"></span> No prize yet · Balance ' + fmtCoins(S.coins)
+        : '<span class="coinIcon"></span> No prize · Balance ' + fmtCoins(S.coins));
+  }
+  if (!earnTxt) {
+    earnTxt = S.mode === 'cup'
+      ? (myPos <= 3
+        ? '<span class="coinIcon"></span> +' + fmtCoins(earned) + ' coins · P' + myPos + ' prize · Balance ' + fmtCoins(S.coins)
+        : '<span class="coinIcon"></span> No prize · Balance ' + fmtCoins(S.coins))
+      : '<span class="coinIcon"></span> +' + fmtCoins(earned) + ' coins earned · Balance ' + fmtCoins(S.coins);
+  }
   $('resCoins').innerHTML = earnTxt;
+  // Results table: in Cup rounds, mark the cut line (who advances / who is out).
   const rows = sorted.map((r, i) => {
     const t = r.finishMs ? fmtTime(r.finishMs - S.race.startMs) : 'Racing…';
-    return '<div class="row' + (r.isPlayer ? ' me' : '') + '"><span>P' + (i+1) + ' · ' + r.name + '</span><span>' + t + '</span></div>';
+    let mark = '';
+    if (cupRound) {
+      if (cupRound === 4) mark = i === 0 ? ' · CHAMPION' : ' · RUNNER-UP';
+      else mark = i < cupCut ? ' · ADVANCES' : ' · OUT';
+    }
+    return '<div class="row' + (r.isPlayer ? ' me' : '') + '"><span>P' + (i+1) + ' · ' + r.name + mark + '</span><span>' + t + '</span></div>';
   }).join('');
   $('resTable').innerHTML = rows;
+  // Buttons: Cup tournaments use NEXT ROUND (when advancing) instead of
+  // RACE AGAIN — a lost round can't be replayed, the bracket moves on.
+  $('nextRoundBtn').classList.toggle('hidden', !cupNext);
+  $('againBtn').classList.toggle('hidden', S.mode === 'cup');
   // keep rivals racing in the background until they finish (visual only)
   setTimeout(() => { $('results').classList.remove('hidden'); }, 600);
   beep(880, 0.3, 0.25); setTimeout(() => beep(1174, 0.4, 0.25), 180);
@@ -2434,11 +2579,17 @@ document.querySelectorAll('#modeSelect .msCard').forEach(el => {
         return;
       }
       saveCoins(S.coins - CUP_ENTRY);
-      showMsg('🏆 CUP entry paid: -' + fmtCoins(CUP_ENTRY) + ' coins · Prize pool ' + fmtCoins(CUP_ENTRY * 10) + ' (1st ' + fmtCoins(CUP_PRIZES[1]) + ' · 2nd ' + fmtCoins(CUP_PRIZES[2]) + ' · 3rd ' + fmtCoins(CUP_PRIZES[3]) + ')', '', 3000);
+      showMsg('🏆 CUP entry paid: -' + fmtCoins(CUP_ENTRY) + ' coins · Prize pool ' + fmtCoins(CUP_ENTRY * 10) + ' · 4 rounds: Top 8 → Top 4 → Top 2 → Final 1v1 · Prizes 1st ' + fmtCoins(CUP_PRIZES[1]) + ' · 2nd ' + fmtCoins(CUP_PRIZES[2]) + ' · 3rd ' + fmtCoins(CUP_PRIZES[3]), '', 4000);
     }
     // Garage is Coming soon (Dell: keep the game light) — race with the
     // default car (BLAZE GT) and go straight to track select.
     S.car = 'fire';
+    if (S.mode === 'cup') {
+      // Tournament bracket starts: YOU + 9 rivals, Round 1 (top 8 advance).
+      const cupKeys = ['fire', 'stealth', 'white'];
+      S.cup = { round: 1, entries: [{ name: 'YOU', car: S.car, isPlayer: true }] };
+      for (let i = 0; i < 9; i++) S.cup.entries.push({ name: RIVAL_NAMES[i], car: cupKeys[i % 3], isPlayer: false });
+    }
     showTrackSelect();
     beep(520, 0.08, 0.15);
   });
@@ -2512,19 +2663,25 @@ function showVsMatch() {
     $('vsCpuName').textContent = RIVAL_NAMES[0] + ' · ' + rc.name;
     $('vsCpuSub').textContent = 'Rival driver';
   } else if (S.mode === 'cup') {
+    // Tournament VS screen: shows the round, the surviving grid and the cut.
+    const cup = S.cup;
+    const rd = cup ? CUP_ROUNDS[cup.round - 1] : CUP_ROUNDS[0];
+    const n = cup ? cup.entries.length : 10;
     $('vsCpuWho').textContent = 'CPU';
     $('vsCpuSwatch').textContent = '🏆';
     $('vsCpuSwatch').style.background = 'linear-gradient(135deg,#3a2a00,#ffc400 60%,#ff5a00)';
-    $('vsCpuName').textContent = 'THE GRID';
-    $('vsCpuSub').textContent = '10 racers · Entry ' + fmtCoins(CUP_ENTRY) + ' · Pool ' + fmtCoins(CUP_ENTRY * 10) + ' · Prizes 1st ' + fmtCoins(CUP_PRIZES[1]) + ' · 2nd ' + fmtCoins(CUP_PRIZES[2]) + ' · 3rd ' + fmtCoins(CUP_PRIZES[3]);
+    $('vsCpuName').textContent = rd.name + ' · THE GRID';
+    $('vsCpuSub').textContent = rd.name === 'FINAL'
+      ? 'Final · 1 vs 1 · Winner takes the championship · 1st ' + fmtCoins(CUP_PRIZES[1]) + ' · 2nd ' + fmtCoins(CUP_PRIZES[2])
+      : n + ' racers · Top ' + rd.cut + ' advance · Pool ' + fmtCoins(CUP_ENTRY * 10) + ' · Prizes 1st ' + fmtCoins(CUP_PRIZES[1]) + ' · 2nd ' + fmtCoins(CUP_PRIZES[2]) + ' · 3rd ' + fmtCoins(CUP_PRIZES[3]);
   } else {
     $('vsCpuWho').textContent = 'CLOCK';
     $('vsCpuSwatch').textContent = '⏱️';
     $('vsCpuSwatch').style.background = 'linear-gradient(135deg,#0a1a2a,#35b6ff 60%,#004a80)';
     $('vsCpuName').textContent = 'THE CLOCK';
-    $('vsCpuSub').textContent = 'Beat your best lap · 3 laps';
+    $('vsCpuSub').textContent = 'Beat your best lap · 5 laps';
   }
-  $('vsTrack').textContent = 'Track: ' + TRACKS[S.track].name + ' · 1.4 km · 3 laps';
+  $('vsTrack').textContent = 'Track: ' + TRACKS[S.track].name + ' · 1.4 km · 5 laps';
   showFlow('vsMatch');
 }
 $('garageSelect').addEventListener('click', () => { showTrackSelect(); beep(660, 0.08, 0.15); });
@@ -2576,10 +2733,16 @@ document.querySelectorAll('#trackRow .trackCard').forEach(el => {
   });
 });
 $('startBtn').addEventListener('click', startRace);
+$('nextRoundBtn').addEventListener('click', () => {
+  $('results').classList.add('hidden');
+  showVsMatch(); // next round's grid + cut (S.cup already advanced in finishRace)
+  beep(660, 0.08, 0.15);
+});
 $('againBtn').addEventListener('click', () => { $('results').classList.add('hidden'); startRace(); });
 $('menuBtn').addEventListener('click', () => {
   $('results').classList.add('hidden');
   $('hud').classList.add('hidden');
+  S.cup = null; // leaving mid-tournament abandons it
   showFlow('modeSelect');
   buildMenuScene();
 });
@@ -2623,7 +2786,13 @@ function animate() {
         updateHUD();
         updateEngine(Math.abs(p.speed) / CFG.maxSpeed);
       } else if (S.phase === 'finished') {
-        for (const r of S.rivals) if (!r.finished) stepRival(r, dt, now);
+        // Finished cars roll INTO the finish gate and coast to a stop past
+        // the gantry (rollThrough); unfinished rivals keep racing.
+        rollThrough(p, dt);
+        for (const r of S.rivals) {
+          if (!r.finished) stepRival(r, dt, now);
+          else rollThrough(r, dt);
+        }
         stepBombs(dt, now);
         updateItemBoxes(now);
         updateHUD();
