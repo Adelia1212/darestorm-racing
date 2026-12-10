@@ -580,7 +580,7 @@ const $ = id => document.getElementById(id);
 // version.json with a fresh fetch; if the server has a newer build, it
 // shows the update banner instead of silently staying stale.
 // RULE: bump GAME_VERSION + version.json on EVERY push (UTC YYYYMMDD-HHMM).
-const GAME_VERSION = '20261210-0503';
+const GAME_VERSION = '20261210-0513';
 let updateDismissed = false;
 function showUpdateBanner() { if (!updateDismissed) $('updateBanner').classList.remove('hidden'); }
 async function checkGameVersion() {
