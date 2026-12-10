@@ -586,7 +586,7 @@ const $ = id => document.getElementById(id);
 // version.json with a fresh fetch; if the server has a newer build, it
 // shows the update banner instead of silently staying stale.
 // RULE: bump GAME_VERSION + version.json on EVERY push (UTC YYYYMMDD-HHMM).
-const GAME_VERSION = '20261210-0627';
+const GAME_VERSION = '20261210-0653';
 let updateDismissed = false;
 function showUpdateBanner() { if (!updateDismissed) $('updateBanner').classList.remove('hidden'); }
 async function checkGameVersion() {
@@ -1968,6 +1968,67 @@ function buildMenuScene() {
   scene.add(wrap);
   menuCarObj = wrap;
 }
+// ---------- Garage showroom (Dell 2026-12-10: the car must be CLEAR) ----------
+// The garage used to show the car on the race road (start line), so the
+// road/grass/gantry made the car hard to see. Now the garage is a proper
+// studio: the whole track is hidden and the car sits in a dark showroom
+// (floor + backdrop + studio lights). Toggled by showFlow: ON only when
+// the garage screen is open, OFF everywhere else (mode select, track
+// select, VS, race). The menu car itself is NOT in trackGroup, so hiding
+// the track never hides the car.
+let showroomGroup = null;
+function buildShowroom() {
+  if (showroomGroup) return showroomGroup;
+  const g = new THREE.Group();
+  // Studio floor: big dark disc under the car (replaces the grass/road).
+  const floor = new THREE.Mesh(
+    new THREE.CircleGeometry(45, 64),
+    new THREE.MeshStandardMaterial({ color: 0x0e1118, roughness: 0.35, metalness: 0.4 })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.05;
+  floor.receiveShadow = true;
+  g.add(floor);
+  // Backdrop: dark cylinder wall around the stage (BackSide so the camera
+  // inside sees the wall, not the sky/track beyond it).
+  const wall = new THREE.Mesh(
+    new THREE.CylinderGeometry(45, 45, 40, 64, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x0a0d14, roughness: 0.9, metalness: 0.1, side: THREE.BackSide })
+  );
+  wall.position.y = 20;
+  g.add(wall);
+  // Glowing accent ring on the floor (stage edge), orange like the pad ring.
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(12, 0.08, 12, 100),
+    new THREE.MeshStandardMaterial({ color: 0xff5a00, emissive: 0xff5a00, emissiveIntensity: 1.4, roughness: 0.4 })
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.02;
+  g.add(ring);
+  // Studio lights: warm key from the front-left, cool rim from the back-right.
+  const warm = new THREE.PointLight(0xffd9a0, 60, 40);
+  warm.position.set(-8, 7, 8);
+  g.add(warm);
+  const cool = new THREE.PointLight(0x6fb7ff, 50, 40);
+  cool.position.set(8, 6, -8);
+  g.add(cool);
+  g.visible = false;
+  scene.add(g);
+  showroomGroup = g;
+  return g;
+}
+function setShowroom(on) {
+  const sr = buildShowroom();
+  trackGroup.visible = !on;
+  sr.visible = on;
+  // Park the studio around the showcase car (it sits at the track start,
+  // which moves per track). No car yet -> keep it at the origin.
+  if (menuCarObj) sr.position.copy(menuCarObj.position);
+  const dark = 0x05070c;
+  const fog = on ? dark : (THEMES[TRACKS[S.track].theme] || THEMES.classic).fog;
+  scene.background.setHex(fog);
+  scene.fog.color.setHex(fog);
+}
 function clearRaceObjects() {
   if (menuCarObj) { scene.remove(menuCarObj); menuCarObj = null; }
   if (S.player) { scene.remove(S.player.obj); S.player = null; }
@@ -2054,6 +2115,7 @@ function checkpointU(i) { return ((i + 1) / CHECKPOINTS) % 1; }
 function startRace() {
   initAudio();
   if (AC && AC.state === 'suspended') AC.resume();
+  setShowroom(false); // make sure the track is visible for the race
   clearRaceObjects();
   // New race: road text back to START only (FINISH appears on the final lap).
   if (startTextMesh) startTextMesh.visible = true;
@@ -2879,6 +2941,7 @@ function showFlow(id) {
   for (const s of FLOW_SCREENS) $(s).classList.add('hidden');
   if (id) $(id).classList.remove('hidden');
   if (id === 'modeSelect') { updateCoinDisplay(); initMsScene(); }  // refresh the saved balance every time the menu opens
+  setShowroom(id === 'garage'); // studio backdrop only in the garage (Dell 2026-12-10)
   S.phase = 'menu';
 }
 function statBars(v) {
