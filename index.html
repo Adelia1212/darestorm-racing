@@ -25,12 +25,15 @@
   /* MODE SELECT screen (Dell's poster) — three invisible buttons over the baked-in cards. */
   #modeSelect { position:absolute; inset:0; z-index:35; background:url('mode-select-bg.png') center/cover no-repeat #0a0e14; }
   .msCard { position:absolute; top:40%; height:32%; background:transparent; border:3px solid transparent; border-radius:14px; cursor:pointer; padding:0; }
-  .msCard:hover { border-color:#fff; box-shadow:0 0 34px rgba(255,255,255,.55); }
+  /* Dell 2026-12-09: hover must stay transparent — no white border/glow line
+     around the race choice (was border-color:#fff + white glow). */
+  .msCard:hover { border-color:transparent; box-shadow:none; }
   #msDuel { left:4%; width:34%; }
   #msTime { left:36%; width:31%; }
   #msCup { left:66%; width:32%; }
   #msBack { position:absolute; left:82%; top:88%; width:16%; height:9%; background:transparent; border:3px solid transparent; border-radius:10px; cursor:pointer; padding:0; }
-  #msBack:hover { border-color:#fff; box-shadow:0 0 24px rgba(255,255,255,.5); }
+  /* Same as the race cards: hover stays transparent, no white line. */
+  #msBack:hover { border-color:transparent; box-shadow:none; }
   #loadMsg { margin-top:6px; font-size:12px; color:#6b7d99; }
   /* ---------- MAIN MENU bottom bar: invisible click overlays over the poster's
      baked-in GARAGE / SHOP / ACHIEVEMENTS / SETTINGS pills (Dell 2026-12-09).
@@ -239,6 +242,17 @@
 </div>
 
 <!-- GARAGE / CAR SELECTION (storyboard 3) -->
+<!-- COMING SOON panel (Dell 2026-12-09): GARAGE / SHOP / ACHIEVEMENTS open
+     this screen, and inside it says Coming soon — not just a toast. -->
+<div id="comingSoon" class="flowScreen hidden">
+  <button class="flowBack" id="comingSoonBack">⟨ BACK</button>
+  <h1 id="comingSoonTitle">GARAGE</h1>
+  <div class="tagline" id="comingSoonSub">Coming soon</div>
+  <div style="margin-top:28px; font-size:64px;">🚧</div>
+  <p style="margin-top:18px; font-size:18px; color:#e8ecf2; font-weight:700;">Coming soon!</p>
+  <p style="margin-top:8px; font-size:14px; color:#9fb2cc; max-width:420px; text-align:center; line-height:1.6;">This menu is still being built. Keep racing to earn coins — you'll be able to use them here when it opens.</p>
+</div>
+
 <div id="garage" class="flowScreen hidden">
   <button class="flowBack" id="garageBack">⟨ BACK</button>
   <h1>GARAGE</h1>
@@ -2343,7 +2357,7 @@ $('msBack').addEventListener('click', () => {
 
 // ---------- Storyboard flow: Main Menu -> Garage -> Track -> VS Match -> Race ----------
 // Screens in the flow (menu is the old combined screen, kept hidden in the new flow).
-const FLOW_SCREENS = ['modeSelect', 'garage', 'trackSelect', 'vsMatch', 'menu'];
+const FLOW_SCREENS = ['modeSelect', 'garage', 'trackSelect', 'vsMatch', 'menu', 'comingSoon'];
 function showFlow(id) {
   for (const s of FLOW_SCREENS) $(s).classList.add('hidden');
   if (id) $(id).classList.remove('hidden');
@@ -2425,9 +2439,18 @@ $('trackBack').addEventListener('click', () => { showGarage(); beep(440, 0.08, 0
 $('vsReady').addEventListener('click', () => { startRace(); });
 $('vsBack').addEventListener('click', () => { showTrackSelect(); beep(440, 0.08, 0.12); });
 // Main-menu bottom bar
-$('msGarage').addEventListener('click', () => { showMsg('🚗 GARAGE — Coming soon!', '', 1400); beep(440, 0.08, 0.12); });
-$('msShop').addEventListener('click', () => { showMsg('🛒 SHOP — Coming soon!', '', 1400); beep(440, 0.08, 0.12); });
-$('msAchv').addEventListener('click', () => { showMsg('🏆 ACHIEVEMENTS — Coming soon!', '', 1400); beep(440, 0.08, 0.12); });
+// Coming Soon panel: opens a screen with the menu name + "Coming soon" inside
+// (Dell 2026-12-09: GARAGE / SHOP / ACHIEVEMENTS open a panel, not just a toast).
+function showComingSoon(title, sub) {
+  $('comingSoonTitle').textContent = title;
+  $('comingSoonSub').textContent = sub;
+  showFlow('comingSoon');
+  beep(440, 0.08, 0.12);
+}
+$('comingSoonBack').addEventListener('click', () => { showFlow('modeSelect'); beep(880, 0.06, 0.12); });
+$('msGarage').addEventListener('click', () => { showComingSoon('GARAGE', 'Pick your hypercar · Coming soon'); });
+$('msShop').addEventListener('click', () => { showComingSoon('SHOP', 'Skins & cars · Coming soon'); });
+$('msAchv').addEventListener('click', () => { showComingSoon('ACHIEVEMENTS', 'Trophies & records · Coming soon'); });
 $('msSettings').addEventListener('click', () => { initAudio(); if (AC && AC.state === 'suspended') AC.resume(); $('settingsPanel').classList.remove('hidden'); beep(520, 0.08, 0.15); });
 $('volSlider').addEventListener('input', e => { initAudio(); setVolume(e.target.value / 100); });
 $('muteBtn').addEventListener('click', () => { initAudio(); setMuted(!S.muted); beep(520, 0.08, 0.15); });
