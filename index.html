@@ -850,6 +850,10 @@ function canvasTex(w, h, draw) {
 // All track-dependent visuals live in trackGroup so switching circuits
 // rebuilds the road/curbs/rails/boards without touching the menu/HUD.
 const trackGroup = new THREE.Group();
+// START / FINISH road text (Dell 2026-12-09): same line, only one shows at a
+// time — START at the beginning, FINISH on the final lap, never both facing
+// each other. Assigned in the track builder, swapped in the lap logic.
+let startTextMesh = null, finishTextMesh = null;
 scene.add(trackGroup);
 function buildTrackVisuals() {
   const W = CFG.trackWidth, half = W / 2;
@@ -1071,6 +1075,10 @@ function buildTrackVisuals() {
   // --- START / FINISH painted on the road (Dell 2026-12-09) ---
   // START just before the checkered line, FINISH just after it. Large white
   // letters on the asphalt so the driver reads them on approach.
+  // START / FINISH are the SAME line, but only one shows at a time (Dell
+  // 2026-12-09: at the start only START; FINISH appears on the final lap,
+  // never both facing each other). roadText returns the mesh so the lap
+  // logic can swap them.
   function roadText(word, u, color) {
     const tex = canvasTex(1024, 256, (g, w, h) => {
       g.clearRect(0, 0, w, h);
@@ -1090,9 +1098,11 @@ function buildTrackVisuals() {
     m.rotation.z = Math.atan2(tt.x, tt.z) + Math.PI;
     m.position.set(pt.x, 0.05, pt.z);
     trackGroup.add(m);
+    return m;
   }
-  roadText('START', 0.996, '#ffffff');
-  roadText('FINISH', 0.004, '#ffc400');
+  startTextMesh = roadText('START', 0.996, '#ffffff');
+  finishTextMesh = roadText('FINISH', 0.004, '#ffc400');
+  finishTextMesh.visible = false; // only START at the beginning
 
   // --- Grandstands near start + crowd dots ---
   const standMat = new THREE.MeshStandardMaterial({ color: 0xe8ecf2, roughness: 0.8 });
@@ -1824,6 +1834,9 @@ function startRace() {
   initAudio();
   if (AC && AC.state === 'suspended') AC.resume();
   clearRaceObjects();
+  // New race: road text back to START only (FINISH appears on the final lap).
+  if (startTextMesh) startTextMesh.visible = true;
+  if (finishTextMesh) finishTextMesh.visible = false;
   for (const s of ['menu','garage','trackSelect','vsMatch','modeSelect','loading']) $(s).classList.add('hidden');
   $('results').classList.add('hidden');
   $('hud').classList.remove('hidden');
@@ -2111,6 +2124,13 @@ function updateRacerProgress(r, n) {
           if (r.lap <= CFG.laps) {
             showMsg('LAP ' + r.lap, 'gold', 1200);
             beep(660, 0.15, 0.2);
+            // Final lap: swap the road text START -> FINISH (Dell 2026-12-09:
+            // at the start only START; FINISH appears when the laps are ending,
+            // never both facing each other).
+            if (r.lap === CFG.laps) {
+              if (startTextMesh) startTextMesh.visible = false;
+              if (finishTextMesh) finishTextMesh.visible = true;
+            }
           }
           $('lapNum').textContent = Math.min(r.lap, CFG.laps);
         }
