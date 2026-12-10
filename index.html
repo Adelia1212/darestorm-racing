@@ -22,25 +22,49 @@
   /* LET'S RACE: invisible HTML button over the poster's baked-in button (measured yellow core x 75.8–97.4%, y 86.0–96.8%; overlay lowered to top 87% / height 12% so it covers the whole button down to the bottom edge, Dell 2026-12-09: "kurang kebawah"). Hover stays transparent, no gold outline (Dell: "harus transparan juga"). */
   #letsRaceBtn { position:absolute; left:76.0%; top:87.0%; width:21.5%; height:12.0%; background:transparent; border:3px solid transparent; border-radius:12px; cursor:pointer; padding:0; }
   #letsRaceBtn:hover { border-color:transparent; box-shadow:none; }
-  /* MODE SELECT screen (Dell's poster) — three invisible buttons over the baked-in cards. */
-  #modeSelect { position:absolute; inset:0; z-index:35; background:url('mode-select-bg.png') center/cover no-repeat #0a0e14; }
-  .msCard { position:absolute; top:40%; height:32%; background:transparent; border:3px solid transparent; border-radius:14px; cursor:pointer; padding:0; }
-  /* Dell 2026-12-09: hover must stay transparent — no white border/glow line
-     around the race choice (was border-color:#fff + white glow). */
-  .msCard:hover { border-color:transparent; box-shadow:none; }
-  #msDuel { left:4%; width:34%; }
-  #msTime { left:36%; width:31%; }
-  #msCup { left:66%; width:32%; }
-  #msBack { position:absolute; left:82%; top:88%; width:16%; height:9%; background:transparent; border:3px solid transparent; border-radius:10px; cursor:pointer; padding:0; }
-  /* Same as the race cards: hover stays transparent, no white line. */
-  #msBack:hover { border-color:transparent; box-shadow:none; }
+  /* MODE SELECT screen — live 3D night-city scene (Dell's prototype,
+     connected 2026-12-10) + visible neon cards. No more baked poster. */
+  #modeSelect { position:absolute; inset:0; z-index:35; background:#05091d; overflow:hidden; }
+  #msScene { position:absolute; inset:0; z-index:0; }
+  #msScene canvas { display:block; width:100%; height:100%; }
+  .msVignette { position:absolute; inset:0; z-index:1; pointer-events:none;
+    background:linear-gradient(90deg,rgba(3,5,25,.36),transparent 30%,transparent 70%,rgba(3,5,25,.32)),linear-gradient(0deg,rgba(2,4,18,.72),transparent 34%,rgba(2,4,18,.10)); }
+  /* Logo top-left (prototype style) */
+  .msLogo { position:absolute; left:5.2%; top:4.2%; z-index:2; font-weight:1000; font-style:italic; line-height:.82; letter-spacing:-.075em; transform:skew(-9deg); filter:drop-shadow(0 0 18px #ff174f); pointer-events:none; }
+  .msLogoMain { font-size:clamp(42px,8.2vw,116px); color:#f4f6ff; -webkit-text-stroke:2px #15204d; text-shadow:4px 4px 0 #12152c,7px 8px 0 #d51b47; }
+  .msLogoSub { display:block; text-align:right; font-size:clamp(30px,5.5vw,76px); color:#ffcf13; -webkit-text-stroke:1px #42110a; text-shadow:3px 4px 0 #9b1b08; margin-top:7px; }
+  .msLogoTag { font-size:clamp(12px,1.8vw,24px); font-weight:900; font-style:italic; letter-spacing:.01em; margin:15px 0 0 9%; color:#fff; text-shadow:0 2px 8px #000; }
+  .msLogoTag span { color:#ffe02b; }
+  /* "ARE YOU BRAVE ENOUGH?" — sits ABOVE the nav row (one row doesn't fit:
+     brave ~500px + nav ~670px + back ~200px > screen width, so the nav
+     covered it). */
+  .msBrave { position:absolute; left:3.5%; bottom:12%; z-index:2; font-size:clamp(20px,2.8vw,36px); font-weight:1000; font-style:italic; transform:rotate(-5deg); color:#fff; text-shadow:0 4px 8px #000; pointer-events:none; }
+  .msBrave em { color:#ffdb19; }
+  /* Neon mode cards (prototype style) — visible, not invisible overlays */
+  .msCard { position:absolute; top:48%; height:28%; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; cursor:pointer; padding:0 2%; color:#fff;
+    border:2px solid var(--c); border-radius:18px; clip-path:polygon(12% 0,100% 0,88% 100%,0 100%);
+    background:linear-gradient(135deg,color-mix(in srgb,var(--c) 38%,#07112b),rgba(4,8,26,.93));
+    box-shadow:0 0 24px color-mix(in srgb,var(--c) 70%,transparent),inset 0 0 35px color-mix(in srgb,var(--c) 22%,transparent);
+    transition:transform .2s, filter .2s; }
+  .msCard::before { content:""; position:absolute; inset:0; background:repeating-linear-gradient(135deg,transparent 0 18px,color-mix(in srgb,var(--c) 15%,transparent) 19px 22px); opacity:.5; }
+  .msCard:hover { transform:translateY(-8px) scale(1.015); filter:brightness(1.25); }
+  .msCard .msTxt { display:block; font-size:clamp(18px,2.6vw,36px); font-style:italic; font-weight:1000; text-shadow:0 3px 8px #000; z-index:1; white-space:nowrap; }
+  .msCard .msSub { display:block; font-size:clamp(10px,1.3vw,17px); font-weight:800; font-style:italic; margin-top:8px; z-index:1; color:#fff; text-shadow:0 2px 6px #000; }
+  .msCard .msSym { display:block; font-size:clamp(28px,4.2vw,58px); margin-top:8px; z-index:1; text-shadow:0 0 18px var(--c); }
+  #msDuel { left:4%; width:34%; --c:#ff173f; }
+  #msTime { left:36%; width:31%; --c:#168dff; }
+  #msCup { left:66%; width:32%; --c:#ffae12; }
+  #msBack { position:absolute; left:82%; top:88%; width:16%; height:9%; z-index:2; cursor:pointer; padding:0;
+    font-size:clamp(17px,2vw,27px); font-weight:900; font-style:italic; color:#fff;
+    background:linear-gradient(#17172d,#050817); border:2px solid #b23cff; border-radius:28px; transform:skew(-10deg);
+    box-shadow:0 0 12px #8c42ff55; }
+  #msBack:hover { border-color:#ffc400; color:#ffc400; }
+  #msBack .msBackTxt { display:block; font-size:clamp(17px,2vw,27px); font-weight:900; font-style:italic; letter-spacing:1px; color:#fff; }
   #loadMsg { margin-top:6px; font-size:12px; color:#6b7d99; }
-  /* ---------- MAIN MENU bottom bar: invisible click overlays over the poster's
-     baked-in GARAGE / SHOP / ACHIEVEMENTS / SETTINGS pills (Dell 2026-12-09).
-     The poster already draws the pills, so the HTML buttons must be transparent
-     or they double up (ghost). EXIT is dropped — the poster's BACK does it. ---------- */
+  /* ---------- MAIN MENU bottom bar: visible pills (prototype style) ----------
+     No more baked-in pills in a poster — these are the real buttons. */
   #msBottom { position:absolute; left:50%; bottom:3.5%; transform:translateX(-50%); display:flex; gap:10px; z-index:2; }
-  #msBottom button { width:150px; height:44px; padding:0; font-size:12px; font-weight:800; letter-spacing:1px; color:transparent; background:transparent; border:none; cursor:pointer; opacity:0; }
+  #msBottom button { width:150px; height:44px; padding:11px 12px; font-size:12px; font-weight:900; letter-spacing:1px; color:#fff; background:linear-gradient(#17172d,#050817); border:1px solid #8e91b6; border-radius:28px; cursor:pointer; opacity:1; box-shadow:0 0 12px #8c42ff55; white-space:nowrap; }
   #msBottom button#msAchv { width:190px; }
   /* Real coin balance, top-right corner of the mode-select screen. */
   #msCoinTop { position:absolute; top:10px; right:12px; z-index:3; display:flex; align-items:center; gap:7px; padding:8px 16px; font-size:16px; font-weight:900; color:#fff; background:rgba(10,16,28,.78); border:1px solid rgba(255,196,0,.55); border-radius:99px; backdrop-filter:blur(3px); white-space:nowrap; }
@@ -179,9 +203,11 @@
   #tGas:active { background:rgba(52,224,122,.55); }
   #tBrake:active { background:rgba(255,59,48,.55); }
 
-  /* Labels inside the poster-overlay buttons: hidden on desktop (the poster
-     already draws the labels), shown in portrait where the poster is cropped. */
-  .lrTxt, .msCard .msTxt, .msCard .msSub, #msBack .msBackTxt { display:none; }
+  /* Label inside the LET'S RACE poster button: hidden on desktop (the poster
+     draws it), shown in portrait where the poster is cropped. (Mode-select
+     card/back labels are real visible text now — the 3D scene has no baked
+     labels — so they are NOT hidden here.) */
+  .lrTxt { display:none; }
 
   /* ---------- TOUCH HUD: keep the speed + item readouts clear of the drive
      buttons (they sit at the same bottom corners on touch devices). The
@@ -203,21 +229,27 @@
        version hid the poster behind the dark blur — the title was invisible.
        Plain dark background instead; the poster itself is the art.) */
     #loading { background:url('loading-bg.png') center 20%/contain no-repeat #0a0e14; }
-    #modeSelect { background:url('mode-select-bg.png') center 6%/contain no-repeat #0a0e14; }
+    /* Mode select: live 3D scene is the background (no poster image). The
+       cards become a vertical stack of real buttons over the 3D city. */
+    #modeSelect { background:#05091d; }
+    /* Logo sits below the top-left BACK pill (it overlapped the "D"). */
+    .msLogo { top:11%; left:4%; }
     /* Loading: bar + % just below the poster, then the real gold button. */
     #loadBarWrap { left:8%; width:84%; top:44%; bottom:auto; height:22px; }
     #loadPct { left:auto; right:8%; top:44%; bottom:auto; transform:translateY(-50%); font-size:18px; }
     #letsRaceBtn { left:10%; width:80%; top:54%; bottom:auto; height:9%; background:linear-gradient(90deg,#ff5a00,#ffc400); border:2px solid #ffc400; border-radius:99px; box-shadow:0 8px 30px rgba(255,90,0,.5); display:flex; align-items:center; justify-content:center; }
     #letsRaceBtn .lrTxt { display:block; font-size:22px; font-weight:900; font-style:italic; letter-spacing:3px; color:#111; }
     /* Mode select: the three cards become a vertical stack of real buttons. */
-    .msCard { left:8% !important; width:84% !important; height:70px !important; background:rgba(10,16,28,.9); border:2px solid #35b6ff; border-radius:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+    .msCard { left:8% !important; width:84% !important; height:70px !important; background:rgba(10,16,28,.9); border:2px solid #35b6ff; border-radius:14px; clip-path:none; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+    .msCard .msSym { display:none; }
     #msDuel { top:34%; } #msTime { top:45%; } #msCup { top:56%; border-color:#ffc400; }
     .msCard .msTxt { display:block; font-size:18px; font-weight:900; font-style:italic; letter-spacing:2px; color:#fff; }
     .msCard .msSub { display:block; font-size:11px; color:#9fb2cc; letter-spacing:1px; margin-top:2px; }
     /* Bottom bar: the baked pills are cropped, so show the real buttons. */
+    .msBrave { display:none; }
     #msBottom { flex-wrap:wrap; justify-content:center; width:94%; bottom:2%; gap:8px; }
-    #msBottom button { width:31%; height:40px; opacity:1; background:rgba(10,16,28,.88); border:1px solid rgba(255,255,255,.3); border-radius:99px; color:#fff; font-size:11px; }
-    #msBottom button#msAchv { width:31%; }
+    #msBottom button { width:48%; height:40px; opacity:1; background:rgba(10,16,28,.88); border:1px solid rgba(255,255,255,.3); border-radius:99px; color:#fff; font-size:11px; }
+    #msBottom button#msAchv { width:48%; }
     #msBack { left:12px; right:auto; top:12px; width:auto; height:auto; padding:10px 16px; background:rgba(10,16,28,.85); border:1px solid rgba(255,255,255,.3); border-radius:99px; }
     #msBack .msBackTxt { display:block; font-size:12px; font-weight:800; letter-spacing:1px; color:#fff; }
     /* Update banner: let it wrap instead of overflowing the narrow screen. */
@@ -266,21 +298,25 @@
   <button id="letsRaceBtn" class="hidden" aria-label="Let's Race"><span class="lrTxt">LET'S RACE</span></button>
 </div>
 
-<!-- MODE SELECT (Dell's poster) -->
+<!-- MODE SELECT — live 3D night-city scene (Dell's prototype, connected) -->
 <div id="modeSelect" class="hidden">
+  <div id="msScene"></div>
+  <div class="msVignette"></div>
+  <div class="msLogo"><div class="msLogoMain">DARESTORM</div><span class="msLogoSub">RACING</span><div class="msLogoTag">Dare to Race. <span>Feel the Storm!</span></div></div>
   <!-- Real coin balance, top-right corner (Dell 2026-12-09). This is the
        FUNCTIONAL one: it shows the coins earned by racing, saved in
        localStorage (darestormCoins). No diamond, no fake number. -->
   <span class="coinPill" id="msCoinTop"><span class="coinIcon"></span> <b id="coinBalance">0</b></span>
-  <button class="msCard" id="msDuel" data-mode="duel" aria-label="1 vs 1"><span class="msTxt">DUEL</span><span class="msSub">1 vs 1 · Beat a rival</span></button>
-  <button class="msCard" id="msTime" data-mode="time" aria-label="Time Trial"><span class="msTxt">TIME TRIAL</span><span class="msSub">Beat the Clock</span></button>
-  <button class="msCard" id="msCup" data-mode="cup" aria-label="Cup Tournament"><span class="msTxt">DARESTORM CUP</span><span class="msSub">Tournament · 10 cars · 4 rounds</span></button>
-  <button id="msBack" aria-label="Back"><span class="msBackTxt">‹ BACK</span></button>
+  <button class="msCard" id="msDuel" data-mode="duel" aria-label="1 vs 1"><span class="msTxt">1 VS 1</span><span class="msSub">Race Against Another Player!</span><span class="msSym">🏁</span></button>
+  <button class="msCard" id="msTime" data-mode="time" aria-label="Time Trial"><span class="msTxt">TIME TRIAL</span><span class="msSub">Beat the Clock!</span><span class="msSym">◷</span></button>
+  <button class="msCard" id="msCup" data-mode="cup" aria-label="Cup Tournament"><span class="msTxt">CUP TOURNAMENT</span><span class="msSub">Win the Championship!</span><span class="msSym">🏆</span></button>
+  <div class="msBrave">ARE YOU <em>BRAVE ENOUGH?</em></div>
+  <button id="msBack" aria-label="Back"><span class="msBackTxt">❮ BACK</span></button>
   <div id="msBottom">
-    <button id="msGarage" aria-label="Garage">GARAGE</button>
-    <button id="msShop" aria-label="Shop">SHOP</button>
-    <button id="msAchv" aria-label="Achievements">ACHIEVEMENTS</button>
-    <button id="msSettings" aria-label="Settings">SETTINGS</button>
+    <button id="msGarage" aria-label="Garage">🚘 GARAGE</button>
+    <button id="msShop" aria-label="Shop">🛒 SHOP</button>
+    <button id="msAchv" aria-label="Achievements">🏆 ACHIEVEMENTS</button>
+    <button id="msSettings" aria-label="Settings">⚙ SETTINGS</button>
   </div>
 </div>
 
@@ -544,7 +580,7 @@ const $ = id => document.getElementById(id);
 // version.json with a fresh fetch; if the server has a newer build, it
 // shows the update banner instead of silently staying stale.
 // RULE: bump GAME_VERSION + version.json on EVERY push (UTC YYYYMMDD-HHMM).
-const GAME_VERSION = '20261210-0400';
+const GAME_VERSION = '20261210-0503';
 let updateDismissed = false;
 function showUpdateBanner() { if (!updateDismissed) $('updateBanner').classList.remove('hidden'); }
 async function checkGameVersion() {
@@ -2606,6 +2642,7 @@ $('pauseBtn').addEventListener('click', togglePause);
 $('letsRaceBtn').addEventListener('click', () => {
   $('loading').classList.add('hidden');
   $('modeSelect').classList.remove('hidden');
+  initMsScene();  // start the live 3D night-city backdrop
   S.phase = 'menu';
   buildMenuScene();
   initAudio(); if (AC && AC.state === 'suspended') AC.resume();
@@ -2645,13 +2682,167 @@ $('msBack').addEventListener('click', () => {
   beep(440, 0.08, 0.12);
 });
 
+// ---------- MODE SELECT 3D scene (Dell's prototype, connected 2026-12-10) ----------
+// Live night-city backdrop inside #modeSelect. Own renderer/scene/camera,
+// separate from the race scene (all names are local to this function so they
+// can never collide with the game's globals). Renders only while the
+// mode-select screen is visible, so it costs nothing during a race.
+let msSceneReady = false;
+function initMsScene() {
+  if (msSceneReady) return;
+  const root = $('msScene');
+  if (!root) return;
+  msSceneReady = true;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x05091d);
+  scene.fog = new THREE.FogExp2(0x080d2b, .009);
+  const camera = new THREE.PerspectiveCamera(53, innerWidth/innerHeight, .1, 700);
+  camera.position.set(0, 18, 68); camera.lookAt(0, 8, -38);
+  const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.35;
+  root.appendChild(renderer.domElement);
+  scene.add(new THREE.HemisphereLight(0x829cff, 0x111027, 1.7));
+  const key = new THREE.DirectionalLight(0xc5d5ff, 2.1);
+  key.position.set(-30, 60, 30); key.castShadow = true; scene.add(key);
+  function mat(color, em=0, int=0, rough=.65, metal=0) {
+    return new THREE.MeshStandardMaterial({ color, emissive:em, emissiveIntensity:int, roughness:rough, metalness:metal });
+  }
+  const asphalt = mat(0x101522, 0x080d20, .35, .27, .42), dark = mat(0x080d1d), concrete = mat(0x20283b);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(240, 420), asphalt);
+  road.rotation.x = -Math.PI/2; road.position.set(0, -.2, -100); road.receiveShadow = true; scene.add(road);
+  // Wet-road reflection strips
+  for (let i=0; i<130; i++) {
+    const x = (Math.random()-.5)*210, z = -Math.random()*300, w = 1+Math.random()*8;
+    const m = mat([0x172d70,0x511b66,0x6a173d,0x164b83][i%4], [0x164bff,0xc000ff,0xff174d,0x00aaff][i%4], .55, .18, .25);
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(w, .08+Math.random()*.3), m);
+    s.rotation.x = -Math.PI/2; s.position.set(x, -.17, z); scene.add(s);
+  }
+  // Lane lines and road edge strips
+  for (const x of [-10, 10]) {
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(.22, 420), mat(0xb9d8ff, 0x294b9c, .4));
+    line.rotation.x = -Math.PI/2; line.position.set(x, -.16, -100); scene.add(line);
+  }
+  // City blocks with lit windows
+  const neonMats = [mat(0x22142e,0x7c174e,.8), mat(0x101d3d,0x1749a0,.7), mat(0x27152e,0xb51b61,.8), mat(0x121d38,0x164f9b,.75)];
+  for (const side of [-1, 1]) for (let i=0; i<24; i++) {
+    const z = -i*13-5, h = 18+Math.random()*52, w = 8+Math.random()*13, d = 8+Math.random()*9, x = side*(27+Math.random()*23);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), neonMats[i%4]);
+    b.position.set(x, h/2-1, z); b.castShadow = true; b.receiveShadow = true; scene.add(b);
+    for (let yy=4; yy<h-3; yy+=4) for (let xx=-w/2+1; xx<w/2-1; xx+=2.7) {
+      if (Math.random()>.42) {
+        const wm = mat(Math.random()>.5?0x5c8dff:0xff3d9b, Math.random()>.5?0x286dff:0xff1674, 1.2, .3);
+        const win = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.7), wm);
+        win.position.set(x+xx, yy, z+d/2+.04); scene.add(win);
+      }
+    }
+    if (i%3===0) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(.08, .12, 8, 6), mat(0x7786a8));
+      pole.position.set(x, h+3, z); scene.add(pole);
+      const lamp = new THREE.PointLight(0xff174d, 5, 22); lamp.position.set(x, h+7, z); scene.add(lamp);
+    }
+  }
+  // Glowing vertical signboards
+  for (const side of [-1, 1]) for (let i=0; i<8; i++) {
+    const z = -i*35-12, x = side*(25+Math.random()*8), y = 12+Math.random()*23, c = i%2 ? 0x00aaff : 0xff1680;
+    const p = new THREE.Mesh(new THREE.BoxGeometry(1.4, y, 0.5), mat(0x10152d, c, 2, .3));
+    p.position.set(x, y/2, z); scene.add(p);
+    const frame = new THREE.PointLight(c, 8, 25); frame.position.set(x, y/2, z+2); scene.add(frame);
+  }
+  // Elevated looping highway ring
+  const ringCurve = new THREE.EllipseCurve(0, 0, 31, 15, 0, Math.PI*2, false, 0);
+  const pts = ringCurve.getPoints(180).map(p => new THREE.Vector3(p.x, 0, p.y-39));
+  const ringPath = new THREE.CatmullRomCurve3(pts, true);
+  const ring = new THREE.Mesh(new THREE.TubeGeometry(ringPath, 220, 1.15, 8, true), mat(0x303a5b, 0x1645a8, .7, .35, .5));
+  ring.position.y = 20; ring.castShadow = true; scene.add(ring);
+  const edge = new THREE.Mesh(new THREE.TubeGeometry(ringPath, 220, .12, 6, true), mat(0x8e1c78, 0xff168c, 2));
+  edge.position.y = 21.2; scene.add(edge);
+  // Bridge pylons
+  for (const x of [-27, 27]) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(1.2, 19, 1.2), concrete);
+    p.position.set(x, 9, -40); scene.add(p);
+  }
+  // Road-side barriers
+  for (const side of [-1, 1]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(.6, 1.4, 390), mat(0x30384d, 0x152c70, .5));
+    rail.position.set(side*13, .6, -115); scene.add(rail);
+    for (let z=0; z>-310; z-=9) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(.65, 2, .65), mat(0x8791a9));
+      post.position.set(side*13, 1, z); scene.add(post);
+    }
+  }
+  // DARESTORM overhead sign
+  const sign = new THREE.Group();
+  const board = new THREE.Mesh(new THREE.BoxGeometry(30, 5, 1.2), mat(0x100d28, 0x861b77, 1.1, .25, .5));
+  sign.add(board);
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(30.5, .18, 1.35), mat(0xff1c86, 0xff1684, 3));
+  rim.position.y = 2.55; sign.add(rim);
+  sign.position.set(0, 28, -68); scene.add(sign);
+  for (const x of [-14, 14]) {
+    const support = new THREE.Mesh(new THREE.BoxGeometry(.8, 27, .8), concrete);
+    support.position.set(x, 13.5, -68); scene.add(support);
+  }
+  // Helicopter silhouette
+  const heli = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1.8, 16, 12), mat(0x11182a, 0x10152a, .3));
+  body.scale.set(1.5, .7, .8); heli.add(body);
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(.18, .28, 5, 8), mat(0x171e30));
+  tail.rotation.x = Math.PI/2; tail.position.z = -3.3; heli.add(tail);
+  const rotor = new THREE.Mesh(new THREE.BoxGeometry(13, .08, .22), mat(0x090d18));
+  rotor.position.y = 1; heli.add(rotor);
+  const rotor2 = new THREE.Mesh(new THREE.BoxGeometry(.12, .08, 2.6), mat(0x090d18));
+  rotor2.position.y = 1; heli.add(rotor2);
+  heli.position.set(5, 38, -55); scene.add(heli);
+  // Distant stars
+  for (let i=0; i<180; i++) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(.12+Math.random()*.16, 6, 6), mat(0x9cbaff, 0x426dff, 1.2));
+    s.position.set((Math.random()-.5)*220, 25+Math.random()*75, -180-Math.random()*180); scene.add(s);
+  }
+  // Animated neon pulses
+  const pointLights = [];
+  for (let i=0; i<12; i++) {
+    const l = new THREE.PointLight(i%2 ? 0x168bff : 0xff168c, 25, 42, 2);
+    l.position.set((i%2?1:-1)*(14+Math.random()*18), 5+Math.random()*20, -i*23-10);
+    scene.add(l); pointLights.push(l);
+  }
+  // Drag to look around (on the 3D canvas only — buttons above it still click)
+  let dragging = false, lastX = 0, lastY = 0, rot = 0, tilt = 0;
+  renderer.domElement.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; renderer.domElement.setPointerCapture(e.pointerId); });
+  renderer.domElement.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    rot += (e.clientX-lastX)*.002; tilt += (e.clientY-lastY)*.001;
+    tilt = THREE.MathUtils.clamp(tilt, -.18, .18); lastX = e.clientX; lastY = e.clientY;
+  });
+  renderer.domElement.addEventListener('pointerup', () => { dragging = false; });
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+  let t = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    if ($('modeSelect').classList.contains('hidden')) return;  // skip render when hidden (free GPU for the race)
+    t += .01;
+    camera.position.x = Math.sin(t*.18)*1.8 + rot*7;
+    camera.position.y = 18 + Math.sin(t*.4)*.5 + tilt*8;
+    camera.lookAt(rot*4, 8+tilt*3, -40);
+    heli.rotation.y = Math.sin(t*.6)*.12;
+    heli.position.x = 5 + Math.sin(t*.35)*5;
+    pointLights.forEach((l, i) => { l.intensity = 20 + Math.sin(t*2+i)*5; });
+    renderer.render(scene, camera);
+  }
+  animate();
+}
+
 // ---------- Storyboard flow: Main Menu -> Garage -> Track -> VS Match -> Race ----------
 // Screens in the flow (menu is the old combined screen, kept hidden in the new flow).
 const FLOW_SCREENS = ['modeSelect', 'garage', 'trackSelect', 'vsMatch', 'menu', 'comingSoon'];
 function showFlow(id) {
   for (const s of FLOW_SCREENS) $(s).classList.add('hidden');
   if (id) $(id).classList.remove('hidden');
-  if (id === 'modeSelect') updateCoinDisplay();  // refresh the saved balance every time the menu opens
+  if (id === 'modeSelect') { updateCoinDisplay(); initMsScene(); }  // refresh the saved balance every time the menu opens
   S.phase = 'menu';
 }
 function statBars(v) {
