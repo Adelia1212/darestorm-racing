@@ -32,10 +32,15 @@
   #msBack { position:absolute; left:82%; top:88%; width:16%; height:9%; background:transparent; border:3px solid transparent; border-radius:10px; cursor:pointer; padding:0; }
   #msBack:hover { border-color:#fff; box-shadow:0 0 24px rgba(255,255,255,.5); }
   #loadMsg { margin-top:6px; font-size:12px; color:#6b7d99; }
-  /* ---------- MAIN MENU bottom bar (GARAGE / SHOP / ACHIEVEMENTS / SETTINGS / EXIT) ---------- */
-  #msBottom { position:absolute; left:50%; bottom:2%; transform:translateX(-50%); display:flex; gap:8px; z-index:2; }
-  #msBottom button { padding:9px 16px; font-size:12px; font-weight:800; letter-spacing:1px; color:#fff; background:rgba(10,16,28,.78); border:1px solid rgba(255,255,255,.25); border-radius:99px; cursor:pointer; backdrop-filter:blur(3px); }
-  #msBottom .coinPill { display:flex; align-items:center; gap:7px; padding:9px 16px; font-size:15px; font-weight:900; color:#fff; background:rgba(10,16,28,.78); border:1px solid rgba(255,196,0,.55); border-radius:99px; backdrop-filter:blur(3px); white-space:nowrap; }
+  /* ---------- MAIN MENU bottom bar: invisible click overlays over the poster's
+     baked-in GARAGE / SHOP / ACHIEVEMENTS / SETTINGS pills (Dell 2026-12-09).
+     The poster already draws the pills, so the HTML buttons must be transparent
+     or they double up (ghost). EXIT is dropped — the poster's BACK does it. ---------- */
+  #msBottom { position:absolute; left:50%; bottom:3.5%; transform:translateX(-50%); display:flex; gap:10px; z-index:2; }
+  #msBottom button { width:150px; height:44px; padding:0; font-size:12px; font-weight:800; letter-spacing:1px; color:transparent; background:transparent; border:none; cursor:pointer; opacity:0; }
+  #msBottom button#msAchv { width:190px; }
+  /* Real coin balance, top-right corner of the mode-select screen. */
+  #msCoinTop { position:absolute; top:10px; right:12px; z-index:3; display:flex; align-items:center; gap:7px; padding:8px 16px; font-size:16px; font-weight:900; color:#fff; background:rgba(10,16,28,.78); border:1px solid rgba(255,196,0,.55); border-radius:99px; backdrop-filter:blur(3px); white-space:nowrap; }
   /* Gold coin drawn in CSS (Dell 2026-12-09: the 🪙 emoji shows as a □ box on
      his Chrome — U+1FA99 is missing from his emoji font — so never use it). */
   .coinIcon { display:inline-block; width:18px; height:18px; border-radius:50%; flex-shrink:0;
@@ -201,17 +206,19 @@
 
 <!-- MODE SELECT (Dell's poster) -->
 <div id="modeSelect" class="hidden">
+  <!-- Real coin balance, top-right corner (Dell 2026-12-09). This is the
+       FUNCTIONAL one: it shows the coins earned by racing, saved in
+       localStorage (darestormCoins). No diamond, no fake number. -->
+  <span class="coinPill" id="msCoinTop"><span class="coinIcon"></span> <b id="coinBalance">0</b></span>
   <button class="msCard" id="msDuel" data-mode="duel" aria-label="1 vs 1"></button>
   <button class="msCard" id="msTime" data-mode="time" aria-label="Time Trial"></button>
   <button class="msCard" id="msCup" data-mode="cup" aria-label="Cup Tournament"></button>
   <button id="msBack" aria-label="Back"></button>
   <div id="msBottom">
-    <span class="coinPill"><span class="coinIcon"></span> <b id="coinBalance">0</b></span>
-    <button id="msGarage">🚗 GARAGE</button>
-    <button id="msShop">🛒 SHOP</button>
-    <button id="msAchv">🏆 ACHIEVEMENTS</button>
-    <button id="msSettings">⚙️ SETTINGS</button>
-    <button id="msExit" class="danger">⏻ EXIT</button>
+    <button id="msGarage" aria-label="Garage">GARAGE</button>
+    <button id="msShop" aria-label="Shop">SHOP</button>
+    <button id="msAchv" aria-label="Achievements">ACHIEVEMENTS</button>
+    <button id="msSettings" aria-label="Settings">SETTINGS</button>
   </div>
 </div>
 
@@ -458,8 +465,9 @@ const loadBar = $('loadBar'), loadPct = $('loadPct'), loadMsg = $('loadMsg');
 
 // ---------- Coins (Dell 2026-12-09: no diamond; coins are EARNED by racing) ----------
 // Balance persists in localStorage, starts at 0. The poster's fake 125,750 coin
-// and 1,250 diamond were inpainted out of mode-select-bg.png (2026-12-09), so
-// no cover bar is needed; the real balance lives in the bottom bar.
+// and 1,250 diamond are gone from Dell's clean poster (2026-12-09), so the
+// real balance lives in the top-right corner (#msCoinTop) — the functional one
+// that saves the coins earned by racing.
 // Win or lose you still earn coins; winners earn more.
 const COIN_KEY = 'darestormCoins';
 const CUP_ENTRY = 500;                 // coins to enter a Cup tournament
@@ -471,6 +479,7 @@ function updateCoinDisplay() { const el = $('coinBalance'); if (el) el.textConte
 function saveCoins(v) { S.coins = Math.max(0, Math.floor(v)); try { localStorage.setItem(COIN_KEY, String(S.coins)); } catch(e) {} updateCoinDisplay(); }
 function addCoins(n) { saveCoins(loadCoins() + n); }
 S.coins = loadCoins();
+updateCoinDisplay();   // show the saved balance on load (it is NOT refreshed by saveCoins until the player earns/spends)
 
 // ---------- Audio (WebAudio, no assets) ----------
 // ---------- Audio (WebAudio, synthesized — no files, CPU-light) ----------
@@ -2209,6 +2218,7 @@ const FLOW_SCREENS = ['modeSelect', 'garage', 'trackSelect', 'vsMatch', 'menu'];
 function showFlow(id) {
   for (const s of FLOW_SCREENS) $(s).classList.add('hidden');
   if (id) $(id).classList.remove('hidden');
+  if (id === 'modeSelect') updateCoinDisplay();  // refresh the saved balance every time the menu opens
   S.phase = 'menu';
 }
 function statBars(v) {
@@ -2293,7 +2303,6 @@ $('msSettings').addEventListener('click', () => { initAudio(); if (AC && AC.stat
 $('volSlider').addEventListener('input', e => { initAudio(); setVolume(e.target.value / 100); });
 $('muteBtn').addEventListener('click', () => { initAudio(); setMuted(!S.muted); beep(520, 0.08, 0.15); });
 $('settingsClose').addEventListener('click', () => { $('settingsPanel').classList.add('hidden'); beep(520, 0.08, 0.15); });
-$('msExit').addEventListener('click', () => { showFlow(null); $('loading').classList.remove('hidden'); beep(440, 0.08, 0.12); });
 
 // ---------- Menu wiring ----------
 document.querySelectorAll('#carRow .carCard').forEach(el => {
