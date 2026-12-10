@@ -198,10 +198,16 @@
      invisible % overlay buttons land on empty poster. In portrait we show
      REAL visible buttons instead. Desktop (landscape) is untouched. */
   @media (max-aspect-ratio: 1/1) {
-    /* Loading: bar + % above a real gold LET'S RACE button at the bottom. */
-    #loadBarWrap { left:8%; width:84%; top:auto; bottom:23%; height:22px; }
-    #loadPct { left:auto; right:8%; top:auto; bottom:23%; transform:translateY(-50%); font-size:18px; }
-    #letsRaceBtn { left:10%; width:80%; top:auto; bottom:9%; height:9%; background:linear-gradient(90deg,#ff5a00,#ffc400); border:2px solid #ffc400; border-radius:99px; box-shadow:0 8px 30px rgba(255,90,0,.5); display:flex; align-items:center; justify-content:center; }
+    /* Posters: show the WHOLE poster (contain) on plain dark, so the title
+       is never cut off on a tall phone. (The blurred-cover ::before/::after
+       version hid the poster behind the dark blur — the title was invisible.
+       Plain dark background instead; the poster itself is the art.) */
+    #loading { background:url('loading-bg.png') center 20%/contain no-repeat #0a0e14; }
+    #modeSelect { background:url('mode-select-bg.png') center 6%/contain no-repeat #0a0e14; }
+    /* Loading: bar + % just below the poster, then the real gold button. */
+    #loadBarWrap { left:8%; width:84%; top:44%; bottom:auto; height:22px; }
+    #loadPct { left:auto; right:8%; top:44%; bottom:auto; transform:translateY(-50%); font-size:18px; }
+    #letsRaceBtn { left:10%; width:80%; top:54%; bottom:auto; height:9%; background:linear-gradient(90deg,#ff5a00,#ffc400); border:2px solid #ffc400; border-radius:99px; box-shadow:0 8px 30px rgba(255,90,0,.5); display:flex; align-items:center; justify-content:center; }
     #letsRaceBtn .lrTxt { display:block; font-size:22px; font-weight:900; font-style:italic; letter-spacing:3px; color:#111; }
     /* Mode select: the three cards become a vertical stack of real buttons. */
     .msCard { left:8% !important; width:84% !important; height:70px !important; background:rgba(10,16,28,.9); border:2px solid #35b6ff; border-radius:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
@@ -538,7 +544,7 @@ const $ = id => document.getElementById(id);
 // version.json with a fresh fetch; if the server has a newer build, it
 // shows the update banner instead of silently staying stale.
 // RULE: bump GAME_VERSION + version.json on EVERY push (UTC YYYYMMDD-HHMM).
-const GAME_VERSION = '20261210-0335';
+const GAME_VERSION = '20261210-0400';
 let updateDismissed = false;
 function showUpdateBanner() { if (!updateDismissed) $('updateBanner').classList.remove('hidden'); }
 async function checkGameVersion() {
