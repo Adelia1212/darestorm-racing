@@ -471,7 +471,7 @@ const loadBar = $('loadBar'), loadPct = $('loadPct'), loadMsg = $('loadMsg');
 // Win or lose you still earn coins; winners earn more.
 const COIN_KEY = 'darestormCoins';
 const CUP_ENTRY = 500;                 // coins to enter a Cup tournament
-const CUP_PRIZES = { 1: 2500, 2: 1500, 3: 1000, other: 100 }; // 10 racers x 500 = 5000 pool
+const CUP_PRIZES = { 1: 2500, 2: 1500, 3: 1000 }; // 1st-3rd ONLY (Dell 2026-12-09). Pool 10 x 500 = 5000 = 2500+1500+1000 exactly; 4th-10th get nothing.
 const DUEL_WIN = 200, DUEL_LOSE = 50, TIME_REWARD = 100, COIN_PICKUP = 25;
 function loadCoins() { try { return Math.max(0, parseInt(localStorage.getItem(COIN_KEY) || '0', 10) || 0); } catch(e) { return 0; } }
 function fmtCoins(n) { return Math.floor(n).toLocaleString('en-US'); }
@@ -2143,11 +2143,13 @@ function finishRace() {
   // --- Coin rewards (win or lose you earn; winners earn more) ---
   let earned = 0;
   if (S.mode === 'duel') earned = myPos === 1 ? DUEL_WIN : DUEL_LOSE;
-  else if (S.mode === 'cup') earned = CUP_PRIZES[myPos] || CUP_PRIZES.other;
+  else if (S.mode === 'cup') earned = CUP_PRIZES[myPos] || 0;  // 4th-10th: no prize
   else earned = TIME_REWARD;
   addCoins(earned);
   const earnTxt = S.mode === 'cup'
-    ? '<span class="coinIcon"></span> +' + fmtCoins(earned) + ' coins · ' + (myPos <= 3 ? 'P' + myPos + ' prize' : 'participation') + ' · Balance ' + fmtCoins(S.coins)
+    ? (myPos <= 3
+      ? '<span class="coinIcon"></span> +' + fmtCoins(earned) + ' coins · P' + myPos + ' prize · Balance ' + fmtCoins(S.coins)
+      : '<span class="coinIcon"></span> No prize · Balance ' + fmtCoins(S.coins))
     : '<span class="coinIcon"></span> +' + fmtCoins(earned) + ' coins earned · Balance ' + fmtCoins(S.coins);
   $('resCoins').innerHTML = earnTxt;
   const rows = sorted.map((r, i) => {
@@ -2278,7 +2280,7 @@ function showVsMatch() {
     $('vsCpuSwatch').textContent = '🏆';
     $('vsCpuSwatch').style.background = 'linear-gradient(135deg,#3a2a00,#ffc400 60%,#ff5a00)';
     $('vsCpuName').textContent = 'THE GRID';
-    $('vsCpuSub').textContent = '9 rival drivers · Entry ' + fmtCoins(CUP_ENTRY) + ' · Prizes 1st ' + fmtCoins(CUP_PRIZES[1]) + ' · 2nd ' + fmtCoins(CUP_PRIZES[2]) + ' · 3rd ' + fmtCoins(CUP_PRIZES[3]);
+    $('vsCpuSub').textContent = '10 racers · Entry ' + fmtCoins(CUP_ENTRY) + ' · Pool ' + fmtCoins(CUP_ENTRY * 10) + ' · Prizes 1st ' + fmtCoins(CUP_PRIZES[1]) + ' · 2nd ' + fmtCoins(CUP_PRIZES[2]) + ' · 3rd ' + fmtCoins(CUP_PRIZES[3]);
   } else {
     $('vsCpuWho').textContent = 'CLOCK';
     $('vsCpuSwatch').textContent = '⏱️';
