@@ -40,6 +40,12 @@
      (coin 125,750 + diamond 1,250), which sits at x ~57-84% of the poster. */
   #msTop { position:absolute; top:10px; left:55%; right:12px; height:52px; z-index:3; display:flex; align-items:center; justify-content:space-between; gap:10px; background:#080c14; border:1px solid rgba(255,255,255,.22); border-radius:99px; padding:7px 8px 7px 16px; box-shadow:0 4px 18px rgba(0,0,0,.5); }
   #msTop .coinPill { display:flex; align-items:center; gap:7px; font-size:18px; font-weight:900; color:#fff; letter-spacing:.5px; white-space:nowrap; }
+  /* Gold coin drawn in CSS (Dell 2026-12-09: the 🪙 emoji shows as a □ box on
+     his Chrome — U+1FA99 is missing from his emoji font — so never use it). */
+  .coinIcon { display:inline-block; width:18px; height:18px; border-radius:50%; flex-shrink:0;
+    background:radial-gradient(circle at 35% 30%, #fff3b0, #ffc400 45%, #c89000 80%, #8a6a00);
+    border:2px solid #a67c00; box-shadow:inset 0 0 3px rgba(255,255,255,.7), 0 1px 2px rgba(0,0,0,.5); vertical-align:-3px; }
+  #resCoins .coinIcon { width:20px; height:20px; vertical-align:-4px; }
   #msTop .topBtns { display:flex; align-items:center; gap:8px; }
   #msTop button { width:34px; height:34px; border-radius:50%; border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.08); color:#fff; font-size:17px; cursor:pointer; }
   #msTop button:hover { border-color:#ffc400; }
@@ -205,7 +211,7 @@
   <!-- Real coin HUD (covers the poster's baked-in fake coin/diamond pill).
        No diamond: it did nothing. Coins are earned by racing, starting at 0. -->
   <div id="msTop">
-    <span class="coinPill">🪙 <b id="coinBalance">0</b></span>
+    <span class="coinPill"><span class="coinIcon"></span> <b id="coinBalance">0</b></span>
     <span class="topBtns"><button id="msTopSettings" aria-label="Settings">⚙️</button><button id="msTopExit" aria-label="Exit">⏻</button></span>
   </div>
   <button class="msCard" id="msDuel" data-mode="duel" aria-label="1 vs 1"></button>
@@ -1483,7 +1489,7 @@ function checkItemPickup(r) {
       b.q.visible = false;
       if (b.kind === 'coin') {
         addCoins(COIN_PICKUP);
-        showMsg('🪙 +' + COIN_PICKUP + ' coins!', '', 900);
+        showMsg('<span class="coinIcon"></span> +' + COIN_PICKUP + ' coins!', '', 900);
         beep(1200, 0.1, 0.2);
       } else {
         giveItem(r, b.kind);
@@ -2142,9 +2148,9 @@ function finishRace() {
   else earned = TIME_REWARD;
   addCoins(earned);
   const earnTxt = S.mode === 'cup'
-    ? '🪙 +' + fmtCoins(earned) + ' coins · ' + (myPos <= 3 ? 'P' + myPos + ' prize' : 'participation') + ' · Balance ' + fmtCoins(S.coins)
-    : '🪙 +' + fmtCoins(earned) + ' coins earned · Balance ' + fmtCoins(S.coins);
-  $('resCoins').textContent = earnTxt;
+    ? '<span class="coinIcon"></span> +' + fmtCoins(earned) + ' coins · ' + (myPos <= 3 ? 'P' + myPos + ' prize' : 'participation') + ' · Balance ' + fmtCoins(S.coins)
+    : '<span class="coinIcon"></span> +' + fmtCoins(earned) + ' coins earned · Balance ' + fmtCoins(S.coins);
+  $('resCoins').innerHTML = earnTxt;
   const rows = sorted.map((r, i) => {
     const t = r.finishMs ? fmtTime(r.finishMs - S.race.startMs) : 'Racing…';
     return '<div class="row' + (r.isPlayer ? ' me' : '') + '"><span>P' + (i+1) + ' · ' + r.name + '</span><span>' + t + '</span></div>';
