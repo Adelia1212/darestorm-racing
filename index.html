@@ -426,7 +426,7 @@ const CFG = {
   accel: 26,
   brake: 42,
   reverseMax: 12,
-  steerMax: 0.85,        // rad/s yaw at low speed
+  steerMax: 1.4,         // rad/s yaw at low speed (Dell 2026-12-09: 0.85 was too weak — at 61 km/h the turning radius was 35.9 m, but the sharp corners are 11-20 m, so the car could not turn; 1.4 gives ~15 m radius at 15 m/s)
   grip: 0.92,            // lateral velocity retention
   offTrackMax: 26,       // m/s on grass/runoff
   countdownMs: 3000,
@@ -1934,8 +1934,10 @@ function stepPlayer(dt) {
   p.speed = Math.max(-CFG.reverseMax, Math.min(maxSpd, p.speed));
 
   // steering (less at high speed, but still enough to make the corners)
+  // 0.35 (was 0.45): at speed the yaw is 1.4*0.65 = 0.91 rad/s, so the car
+  // can still turn on sweepers without crawling, and hairpins work at low speed.
   const spdF = Math.min(1, Math.abs(p.speed) / 18);
-  const steer = CFG.steerMax * (1 - spdF * 0.45);
+  const steer = CFG.steerMax * (1 - spdF * 0.35);
   if (inp.left) p.heading += steer * dt * (p.speed >= 0 ? 1 : -1) * Math.min(1, Math.abs(p.speed)/6 + 0.25);
   if (inp.right) p.heading -= steer * dt * (p.speed >= 0 ? 1 : -1) * Math.min(1, Math.abs(p.speed)/6 + 0.25);
 
