@@ -35,20 +35,13 @@
   /* ---------- MAIN MENU bottom bar (GARAGE / SHOP / ACHIEVEMENTS / SETTINGS / EXIT) ---------- */
   #msBottom { position:absolute; left:50%; bottom:2%; transform:translateX(-50%); display:flex; gap:8px; z-index:2; }
   #msBottom button { padding:9px 16px; font-size:12px; font-weight:800; letter-spacing:1px; color:#fff; background:rgba(10,16,28,.78); border:1px solid rgba(255,255,255,.25); border-radius:99px; cursor:pointer; backdrop-filter:blur(3px); }
-  /* Real coin HUD: wide opaque bar over the poster's baked-in fake coin/diamond.
-     It must span from ~55% to the right edge to cover the whole baked-in pill
-     (coin 125,750 + diamond 1,250), which sits at x ~57-84% of the poster. */
-  #msTop { position:absolute; top:10px; left:55%; right:12px; height:52px; z-index:3; display:flex; align-items:center; justify-content:space-between; gap:10px; background:#080c14; border:1px solid rgba(255,255,255,.22); border-radius:99px; padding:7px 8px 7px 16px; box-shadow:0 4px 18px rgba(0,0,0,.5); }
-  #msTop .coinPill { display:flex; align-items:center; gap:7px; font-size:18px; font-weight:900; color:#fff; letter-spacing:.5px; white-space:nowrap; }
+  #msBottom .coinPill { display:flex; align-items:center; gap:7px; padding:9px 16px; font-size:15px; font-weight:900; color:#fff; background:rgba(10,16,28,.78); border:1px solid rgba(255,196,0,.55); border-radius:99px; backdrop-filter:blur(3px); white-space:nowrap; }
   /* Gold coin drawn in CSS (Dell 2026-12-09: the 🪙 emoji shows as a □ box on
      his Chrome — U+1FA99 is missing from his emoji font — so never use it). */
   .coinIcon { display:inline-block; width:18px; height:18px; border-radius:50%; flex-shrink:0;
     background:radial-gradient(circle at 35% 30%, #fff3b0, #ffc400 45%, #c89000 80%, #8a6a00);
     border:2px solid #a67c00; box-shadow:inset 0 0 3px rgba(255,255,255,.7), 0 1px 2px rgba(0,0,0,.5); vertical-align:-3px; }
   #resCoins .coinIcon { width:20px; height:20px; vertical-align:-4px; }
-  #msTop .topBtns { display:flex; align-items:center; gap:8px; }
-  #msTop button { width:34px; height:34px; border-radius:50%; border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.08); color:#fff; font-size:17px; cursor:pointer; }
-  #msTop button:hover { border-color:#ffc400; }
   #msBottom button:hover { border-color:#ffc400; color:#ffc400; }
   #msBottom button.danger:hover { border-color:#ff4a4a; color:#ff4a4a; }
   #settingsPanel input[type=range] { cursor:pointer; }
@@ -208,17 +201,12 @@
 
 <!-- MODE SELECT (Dell's poster) -->
 <div id="modeSelect" class="hidden">
-  <!-- Real coin HUD (covers the poster's baked-in fake coin/diamond pill).
-       No diamond: it did nothing. Coins are earned by racing, starting at 0. -->
-  <div id="msTop">
-    <span class="coinPill"><span class="coinIcon"></span> <b id="coinBalance">0</b></span>
-    <span class="topBtns"><button id="msTopSettings" aria-label="Settings">⚙️</button><button id="msTopExit" aria-label="Exit">⏻</button></span>
-  </div>
   <button class="msCard" id="msDuel" data-mode="duel" aria-label="1 vs 1"></button>
   <button class="msCard" id="msTime" data-mode="time" aria-label="Time Trial"></button>
   <button class="msCard" id="msCup" data-mode="cup" aria-label="Cup Tournament"></button>
   <button id="msBack" aria-label="Back"></button>
   <div id="msBottom">
+    <span class="coinPill"><span class="coinIcon"></span> <b id="coinBalance">0</b></span>
     <button id="msGarage">🚗 GARAGE</button>
     <button id="msShop">🛒 SHOP</button>
     <button id="msAchv">🏆 ACHIEVEMENTS</button>
@@ -469,8 +457,10 @@ const $ = id => document.getElementById(id);
 const loadBar = $('loadBar'), loadPct = $('loadPct'), loadMsg = $('loadMsg');
 
 // ---------- Coins (Dell 2026-12-09: no diamond; coins are EARNED by racing) ----------
-// Balance persists in localStorage, starts at 0 (the old 125,750 was a fake
-// baked-in poster number). Win or lose you still earn coins; winners earn more.
+// Balance persists in localStorage, starts at 0. The poster's fake 125,750 coin
+// and 1,250 diamond were inpainted out of mode-select-bg.png (2026-12-09), so
+// no cover bar is needed; the real balance lives in the bottom bar.
+// Win or lose you still earn coins; winners earn more.
 const COIN_KEY = 'darestormCoins';
 const CUP_ENTRY = 500;                 // coins to enter a Cup tournament
 const CUP_PRIZES = { 1: 2500, 2: 1500, 3: 1000, other: 100 }; // 10 racers x 500 = 5000 pool
@@ -2304,8 +2294,6 @@ $('volSlider').addEventListener('input', e => { initAudio(); setVolume(e.target.
 $('muteBtn').addEventListener('click', () => { initAudio(); setMuted(!S.muted); beep(520, 0.08, 0.15); });
 $('settingsClose').addEventListener('click', () => { $('settingsPanel').classList.add('hidden'); beep(520, 0.08, 0.15); });
 $('msExit').addEventListener('click', () => { showFlow(null); $('loading').classList.remove('hidden'); beep(440, 0.08, 0.12); });
-$('msTopSettings').addEventListener('click', () => { initAudio(); if (AC && AC.state === 'suspended') AC.resume(); $('settingsPanel').classList.remove('hidden'); beep(520, 0.08, 0.15); });
-$('msTopExit').addEventListener('click', () => { showFlow(null); $('loading').classList.remove('hidden'); beep(440, 0.08, 0.12); });
 
 // ---------- Menu wiring ----------
 document.querySelectorAll('#carRow .carCard').forEach(el => {
